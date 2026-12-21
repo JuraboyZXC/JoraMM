@@ -803,7 +803,7 @@
           <button class="menu-item" onclick="openManagePanel('staff')">👥 Сотрудники</button>
           <button class="menu-item" onclick="openStats('shift')">📈 Статистика</button>
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 21.12.2026, 18:15</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 21.12.2026, 19:50</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -3801,7 +3801,8 @@ function deleteCashOut(i) {
 }
 function cashOutListHtml(list, canDelete) {
   if (!list || !list.length) return '';
-  return list.map((x, i) =>
+  // новые сверху; номер остаётся по порядку добавления
+  return list.map((x, i) => ({ x: x, i: i })).reverse().map(({ x, i }) =>
     '<div class="cash-out-item"><span class="n">' + (i + 1) + '.</span><span class="t">' + esc(x.time || '') + '</span>' +
       '<span>' + esc(x.note || 'Без описания') + '</span>' +
       '<span class="a">' + (x.cur === 'uzs' ? fmtSum(x.amount) + ' сум<small>≈ ' + fmt(Math.round((cashRate > 0 ? x.amount / cashRate : 0) * 100) / 100) + '$</small>' : fmt(x.amount) + '$') + '</span>' +
