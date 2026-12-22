@@ -2,7 +2,9 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="apple-touch-icon" href="https://juraboyzxc.github.io/JoraMM/icon-180.png">
+<link rel="icon" type="image/png" href="https://juraboyzxc.github.io/JoraMM/icon-180.png">
 <title>Makon Mobile — Накладные</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -776,6 +778,77 @@
     .ce-val { font-size: 22px; }
   }
 
+
+  /* ================= 📱 телефон ================= */
+  .m-only { display: none !important; }
+  .cash-top > * { min-width: 0; }
+  .mbar { display: none; }
+  @media (max-width: 640px) {
+    .m-only { display: inline-flex !important; }
+    body { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+    .wrap { padding-left: 12px !important; padding-right: 12px !important; padding-top: calc(10px + env(safe-area-inset-top)) !important; }
+    /* шапка в одну строку: логотип · облако · меню, поиск ниже */
+    .masthead { flex-wrap: wrap; gap: 8px; padding-bottom: 10px !important; margin-bottom: 12px !important; }
+    .brand { font-size: 20px !important; margin-right: auto; }
+    .m-x { display: none; }
+    .controls .btn-cash { display: none !important; }
+    #storeView .invoice table { table-layout: fixed; width: 100%; }
+    #storeView .invoice th:nth-child(1) { width: 38px; }
+    #storeView .invoice th:nth-child(3) { width: 34px; font-size: 10px !important; }
+    #storeView .invoice th:nth-child(4) { width: 66px; }
+    #storeView .invoice th:nth-child(5) { width: 64px; font-size: 10px !important; }
+    #storeView .invoice td:nth-child(5) { font-size: 11.5px !important; word-break: break-word; }
+    .mast-right { gap: 6px; }
+    .mast-right .date { display: none; }
+    .sync-dot { font-size: 11px; padding: 4px 7px; }
+    .mast-right { gap: 5px !important; }
+    .menu-btn { padding: 7px 11px !important; font-size: 14px !important; }
+    .gsearch-box input { padding: 10px 40px 10px 12px; }
+    /* суммы — три в ряд */
+    .totals, .totals.totals-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; margin-bottom: 10px !important; }
+    .total-card { padding: 9px 9px 8px 11px !important; border-left-width: 4px !important; }
+    .total-card .lbl { font-size: 9.5px !important; letter-spacing: .2px !important; line-height: 1.25; min-height: 24px; }
+    .total-card .val { font-size: 17px !important; margin: 3px 0 1px !important; white-space: nowrap; }
+    .total-card .cnt { font-size: 10.5px !important; }
+    /* кнопки ровной сеткой */
+    .controls { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px !important; margin-bottom: 10px !important; }
+    .controls .btn { padding: 11px 6px !important; font-size: 13.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; justify-content: center; text-align: center; }
+    .controls .btn-rashod, .controls .btn-prihod { display: none !important; }
+    .controls .sellers-bar, .controls .sheet-nav { grid-column: 1 / -1; }
+    .sellers-bar { flex-wrap: wrap; gap: 5px !important; }
+    .seller-chip { padding: 4px 9px !important; font-size: 13px !important; }
+    /* каналы — по три в ряд, названия целиком */
+    .channels-bar { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; margin-bottom: 12px; }
+    .channel-chip { padding: 7px 9px !important; }
+    .channel-chip .clabel { font-size: 11.5px !important; white-space: normal !important; }
+    .channel-chip .camount { font-size: 16px !important; }
+    .channel-chip .ccount { font-size: 11px !important; }
+    /* карточки магазинов компактнее */
+    .store-card { padding: 12px 14px !important; gap: 8px !important; }
+    .store-card .name { font-size: 16.5px; }
+    .store-card .figures { gap: 10px !important; }
+    .store-card .fig .v { font-size: 15.5px; }
+    /* накладная */
+    .back { padding: 8px 14px !important; font-size: 14px !important; margin-bottom: 10px !important; }
+    th, td { padding: 6px 4px !important; font-size: 13px !important; }
+    #storeView .invoice td:nth-child(2) { text-align: left; word-break: break-word; }
+    body.m-hide-empty #rows tr:not(.filled-r):not(.filled-p) { display: none; }
+    .m-rows-toggle { grid-column: 1 / -1; justify-content: center; background: #fff; border: 1px dashed var(--line); color: var(--muted); border-radius: 10px; padding: 8px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    /* окна снизу на всю ширину, поля без автоувеличения в Safari */
+    .overlay { padding: 0 !important; align-items: flex-end !important; }
+    .overlay .modal { max-width: 100% !important; width: 100% !important; max-height: 94dvh !important; border-radius: 18px 18px 0 0 !important; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)) !important; margin: 0 !important; }
+    input, select, textarea { font-size: 16px !important; }
+    .modal input, .modal select { max-width: 100%; min-width: 0; box-sizing: border-box; }
+    .menu-dropdown { right: 0; min-width: 250px; }
+    /* нижняя панель быстрых действий */
+    .mbar { display: grid; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+      padding: 9px 12px calc(9px + env(safe-area-inset-bottom)); background: rgba(250, 248, 243, .96); border-top: 1px solid var(--line);
+      box-shadow: 0 -4px 16px rgba(0,0,0,.08); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+    .mbar button { border: 0; border-radius: 12px; padding: 13px 6px; font-size: 15px; font-weight: 800; font-family: inherit; color: #fff; cursor: pointer; }
+    .mbar .r { background: var(--rashod); } .mbar .p { background: var(--prihod); } .mbar .c { background: #1a8a3a; }
+    body.m-modal-open .mbar { display: none !important; }
+  }
+
   .hidden { display: none !important; }
 
   @media (max-width: 560px) {
@@ -831,7 +904,7 @@
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 22.12.2026, 12:00 · ☁ облако</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 22.12.2026, 12:30 · 📱 телефон</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -844,17 +917,17 @@
     <div class="home-main">
     <div class="totals totals-3">
       <div class="total-card r">
-        <div class="lbl">Общий расход — все магазины</div>
+        <div class="lbl">Общий расход<span class="m-x"> — все магазины</span></div>
         <div class="val" id="grandRashod">0$</div>
         <div class="cnt" id="grandCntRashod">0 записей</div>
       </div>
       <div class="total-card p">
-        <div class="lbl">Общий приход — все магазины</div>
+        <div class="lbl">Общий приход<span class="m-x"> — все магазины</span></div>
         <div class="val" id="grandPrihod">0$</div>
         <div class="cnt" id="grandCntPrihod">0 записей</div>
       </div>
       <div class="total-card d">
-        <div class="lbl">Расход − Приход — все магазины</div>
+        <div class="lbl">Расход − Приход<span class="m-x"> — все магазины</span></div>
         <div class="val" id="grandDiff">0$</div>
         <div class="cnt">итог</div>
       </div>
@@ -864,7 +937,7 @@
       <button class="btn btn-prihod" onclick="openModal('prihod')">+ Приход</button>
       <button class="btn btn-endday" onclick="endDay()">Конец дня</button>
       <button class="btn btn-rating" onclick="openRating()">📊 Рейтинг</button>
-      <button class="btn btn-exp" onclick="openExpenses()">💸 Расходы продавцов</button>
+      <button class="btn btn-exp" onclick="openExpenses()">💸 Расходы<span class="m-x"> продавцов</span></button>
       <button class="btn btn-cash" onclick="openCash()">💵 Сверка кассы</button>
       <div class="sellers-bar" id="sellersBar"></div>
     </div>
@@ -926,12 +999,12 @@
 
     <div class="totals totals-3">
       <div class="total-card r">
-        <div class="lbl">Расход — <span id="storeNameR"></span></div>
+        <div class="lbl">Расход<span class="m-x"> — <span id="storeNameR"></span></span></div>
         <div class="val" id="totalRashod">0$</div>
         <div class="cnt" id="cntRashod">0 записей</div>
       </div>
       <div class="total-card p">
-        <div class="lbl">Приход — <span id="storeNameP"></span></div>
+        <div class="lbl">Приход<span class="m-x"> — <span id="storeNameP"></span></span></div>
         <div class="val" id="totalPrihod">0$</div>
         <div class="cnt" id="cntPrihod">0 записей</div>
       </div>
@@ -946,6 +1019,7 @@
       <button class="btn btn-rashod" onclick="openModal('rashod')">+ Расход</button>
       <button class="btn btn-prihod" onclick="openModal('prihod')">+ Приход</button>
       <button class="btn btn-print" onclick="printStore(activeStore)">🖨 Печать</button>
+      <button class="m-only m-rows-toggle" id="mRowsToggle" onclick="toggleEmptyRows()">Показать пустые строки</button>
       <div class="sheet-nav">
         <button id="prevSheet" onclick="changeSheet(-1)">‹</button>
         <span class="label" id="sheetLabel">Лист 1</span>
@@ -1309,7 +1383,21 @@ const LOGIN_KEY = 'makon_logged_in';
 function showApp() {
   document.getElementById('loginOverlay').style.display = 'none';
   document.getElementById('appWrap').style.display = '';
+  const mb = document.getElementById('mbar'); if (mb) mb.style.display = '';
 }
+// телефон: пустые строки накладной скрыты, пока не попросят
+function toggleEmptyRows() {
+  const hide = !document.body.classList.contains('m-hide-empty');
+  document.body.classList.toggle('m-hide-empty', hide);
+  const b = document.getElementById('mRowsToggle');
+  if (b) b.textContent = hide ? 'Показать пустые строки' : 'Скрыть пустые строки';
+}
+document.body.classList.add('m-hide-empty');
+// пока открыто любое окно — нижняя панель не мешает
+setInterval(() => {
+  const open = !!document.querySelector('.overlay.open') || ['loginOverlay', 'cloudOverlay'].some(id => { const e = document.getElementById(id); return e && getComputedStyle(e).display !== 'none'; });
+  document.body.classList.toggle('m-modal-open', open);
+}, 300);
 
 function tryLogin() {
   const inp = document.getElementById('loginInput');
@@ -1332,6 +1420,7 @@ function logout() {
   if (inp) inp.value = '';
   document.getElementById('loginErr').textContent = '';
   document.getElementById('appWrap').style.display = 'none';
+  const mb = document.getElementById('mbar'); if (mb) mb.style.display = 'none';
   document.getElementById('loginOverlay').style.display = 'flex';
   setTimeout(() => { if (inp) inp.focus(); }, 100);
 }
@@ -5141,5 +5230,10 @@ async function syncBoot() {
 
 (async () => { try { await syncBoot(); } catch (e) { console.error('sync boot', e); } await load(); loadExpenses(); loadCash(); statsStartTs(); try { localStorage.removeItem('makon_tg_v1'); } catch (e) {} const mig = migrateAutoRowsToExpenses(); if (addDayRows() || mig) { await save(); await saveExpenses(); } goHome(); })();
 </script>
+<div class="mbar" id="mbar" style="display:none">
+  <button class="r" onclick="openModal('rashod')">+ Расход</button>
+  <button class="p" onclick="openModal('prihod')">+ Приход</button>
+  <button class="c" onclick="openCash()">💵 Касса</button>
+</div>
 </body>
 </html>
