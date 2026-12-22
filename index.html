@@ -374,6 +374,12 @@
   .report-card .rqty { flex: 1; }
   .report-card .rcopy { padding: 4px 10px; font-size: 12px; }
   .report-sep { color: #8a5a00; background: #fff8e6; }
+  .report-card .report-row { cursor: pointer; user-select: none; }
+  .report-card .rchev { display: inline-block; width: 14px; color: var(--muted); font-size: 12px; transition: transform .15s; }
+  .report-card.collapsed .rchev { transform: rotate(-90deg); }
+  .report-card.collapsed .report-sellers, .report-card.collapsed .report-sep-box { display: none; }
+  .report-sep-box { border-top: 1px dashed var(--line); background: #fff8e6; padding: 6px 0; }
+  .report-sep-box .report-sellers { border-top: 0; padding: 1px 14px; line-height: 1.55; }
   .report-sellers {
     border-top: 1px dashed var(--line); padding: 8px 14px 10px; margin: 0;
     font-family: inherit; font-size: 14px; line-height: 1.7; white-space: pre-wrap; color: var(--ink);
@@ -847,6 +853,12 @@
     .mbar button { border: 0; border-radius: 12px; padding: 13px 6px; font-size: 15px; font-weight: 800; font-family: inherit; color: #fff; cursor: pointer; }
     .mbar .r { background: var(--rashod); } .mbar .p { background: var(--prihod); } .mbar .c { background: #1a8a3a; }
     body.m-modal-open .mbar { display: none !important; }
+    /* рейтинг и отчёты плотнее — меньше листать */
+    .sellers-summary { padding: 7px 12px !important; font-size: 14px !important; line-height: 1.5 !important; }
+    .rating-section-title { margin-top: 12px !important; margin-bottom: 6px !important; }
+    .report-row { padding: 8px 10px !important; gap: 8px !important; }
+    .report-sellers { font-size: 13.5px !important; }
+    .reports-list { gap: 5px !important; }
   }
 
   .hidden { display: none !important; }
@@ -904,7 +916,7 @@
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 22.12.2026, 12:30 · 📱 телефон</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 22.12.2026, 11:50 · свёрнутые отчёты</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -2104,7 +2116,8 @@ function renderReports() {
     box.innerHTML = '<div class="reports-empty">Нет сохранённых отчётов. Нажмите «Сохранить отчёт», чтобы зафиксировать продажи на текущий момент.</div>';
     return;
   }
-  box.innerHTML = reports.map((r, i) => reportCardHtml(r, i, 'cur')).join('');
+  // новые сверху; открыт только последний, остальные свёрнуты в строку
+  box.innerHTML = reports.map((r, i) => reportCardHtml(r, i, 'cur', i === reports.length - 1)).reverse().join('');
 }
 
 // отрисовка отчётов закрытого дня (только просмотр, без удаления)
@@ -2116,11 +2129,16 @@ function renderHistReports(list) {
     return;
   }
   window._histReports = list;
-  box.innerHTML = list.map((r, i) => reportCardHtml(r, i, 'hist')).join('');
+  box.innerHTML = list.map((r, i) => reportCardHtml(r, i, 'hist', i === list.length - 1)).reverse().join('');
 }
 
 // карточка почасового отчёта: время, кол-во, копировать, (удалить), разбивка по продавцам
-function reportCardHtml(r, i, kind) {
+function toggleReportCard(el, ev) {
+  if (ev && ev.target.closest('button')) return;
+  const card = el.closest('.report-card');
+  if (card) card.classList.toggle('collapsed');
+}
+function reportCardHtml(r, i, kind, open) {
   let sepHtml = '';
   if (Array.isArray(r.sep)) {
     sepHtml = r.sep.map(x => {
@@ -2134,8 +2152,11 @@ function reportCardHtml(r, i, kind) {
       (r.quvonch != null ? '<pre class="report-sellers report-sep">' + esc((SELLER_NAMES.Q || DEFAULT_SELLER_NAMES.Q || 'Q') + ' (отдельно) - ' + r.quvonch + 'та') + '</pre>' : '') +
       (r.abdulaziz != null ? '<pre class="report-sellers report-sep">' + esc((SELLER_NAMES.A || DEFAULT_SELLER_NAMES.A || 'A') + ' (отдельно) - ' + r.abdulaziz + 'та') + '</pre>' : '');
   }
-  return '<div class="report-card">' +
-    '<div class="report-row">' +
+  // строки «отдельно» — одним компактным блоком
+  sepHtml = sepHtml ? '<div class="report-sep-box">' + sepHtml + '</div>' : '';
+  return '<div class="report-card' + (open ? '' : ' collapsed') + '">' +
+    '<div class="report-row" onclick="toggleReportCard(this, event)">' +
+      '<span class="rchev">▾</span>' +
       '<span class="rtime">' + esc(r.time) + '</span>' +
       '<span class="rqty">' + ((!r.qty && Array.isArray(r.sep)) ? r.sep.reduce((a, x) => a + (x.n || 0), 0) : r.qty) + ' продаж</span>' +
       '<button class="copy-btn rcopy" onclick="copyReport(\'' + kind + '\',' + i + ',this)">Копировать</button>' +
