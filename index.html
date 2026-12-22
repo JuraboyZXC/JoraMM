@@ -92,6 +92,23 @@
     .draft-panel textarea { min-height: 240px; }
   }
 
+  .recv-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 16px; }
+  .recv-bar:empty { display: none; }
+  .recv-chip { display: inline-flex; align-items: baseline; gap: 8px; padding: 8px 14px; border-radius: 10px; border: 1px solid #b9ddd8; background: #e8f5f3; color: #0d5f56; font-weight: 700; font-size: 14px; cursor: pointer; font-family: inherit; }
+  .recv-chip b { font-size: 17px; }
+  .recv-chip.repair { border-color: #e3cfb0; background: #fbf3e6; color: #8a5a00; }
+  .recv-chip:hover { filter: brightness(.97); }
+  .recv-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .recv-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); padding: 6px 6px; border-bottom: 1px solid var(--line); }
+  .recv-table td { padding: 8px 6px; border-bottom: 1px dashed var(--line); vertical-align: top; }
+  .recv-table th, .recv-table td { text-align: left !important; border-left: 0 !important; border-right: 0 !important; border-top: 0 !important; background: transparent !important; }
+  .recv-table th:last-child, .recv-table td.s { text-align: right !important; }
+  .recv-table td.n { color: var(--muted); width: 28px; text-align: right !important; }
+  .recv-table td.s { text-align: right; font-weight: 800; white-space: nowrap; }
+  .recv-table td.st { color: var(--muted); font-size: 12.5px; }
+  .recv-imei { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: #eef2f6; color: #3b4652; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .recv-sec { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 6px; font-weight: 800; }
+  .recv-sec .tot { color: #0d7a6f; }
   .seller-chip.sb-total { background: var(--ink, #16181d); color: #fff; border-color: var(--ink, #16181d); font-weight: 800; }
   .seller-chip.sb-total .cnt { color: #fff; }
   .sync-dot { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; cursor: pointer; border: 1px solid transparent; }
@@ -930,7 +947,7 @@
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 22.12.2026, 13:30 · всего продаж на главной</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 22.12.2026, 13:45 · принятые телефоны</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -968,6 +985,7 @@
       <div class="sellers-bar" id="sellersBar"></div>
     </div>
     <div class="channels-bar" id="channelsBar"></div>
+    <div class="recv-bar" id="recvBar"></div>
     <div class="store-list" id="storeList"></div>
 
     <div id="historySection">
@@ -1083,6 +1101,7 @@
       <div class="total-card d"><div class="lbl">Расход − Приход</div><div class="val" id="histD">0$</div><div class="cnt">итог</div></div>
     </div>
     <div class="channels-bar" id="histChannelsBar" style="margin-top:14px;"></div>
+    <div class="recv-bar" id="histRecvBar"></div>
     <div class="rating-section-title" style="margin-top:20px;">Итог по продавцам
       <button class="copy-btn" id="histCopyBtn" onclick="copyHistSellers()">Копировать</button>
     </div>
@@ -1247,6 +1266,16 @@
 </div>
 
 <!-- Check Modal (Проверка записей) -->
+<div class="overlay" id="recvOverlay" onclick="if(event.target===this)closeRecv()">
+  <div class="modal" style="max-width:620px;border-top-color:#0d7a6f;">
+    <h2>📥 Принятые телефоны</h2>
+    <div class="sub" id="recvSub">Записи прихода: модель + IMEI</div>
+    <div id="recvBody"></div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-ghost" onclick="closeRecv()">Закрыть</button>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="checkOverlay" onclick="if(event.target===this)closeCheck()">
   <div class="modal" style="max-width:640px;border-top-color:#e0a800;">
     <h2>⚠ Проверка записей</h2>
@@ -1968,10 +1997,93 @@ const PRIHOD_CHANNELS = [
   { name: 'Check Terminal', anchor: 'terminal', cls: 'ch-blue' },
   { name: 'imkon',          anchor: 'imkon',    cls: 'ch-purple' },
 ];
+// ---------- приход: принятые телефоны (модель + 4 знака IMEI) и ремонт ----------
+function prihodKind(model) {
+  const m = String(model || '').trim();
+  if (!m || isPlaceholderModel(m)) return 'none';
+  const low = m.toLowerCase();
+  if (/(^|[^a-zа-яё])(remont|ремонт)/i.test(m)) return 'repair';
+  if (PRIHOD_CHANNELS.some(c => low.includes(c.anchor))) return 'channel';   // ishonch / iPhone … — это оплата
+  const hasImei = /(^|[\s\/(])(?=[0-9a-z]*\d)[0-9a-z]{4}(?=$|[\s,.;)\/])/i.test(m);
+  const used = /б\/у|\bb\/u\b/i.test(m);
+  if (modelCategory(m).key !== 'other' && (hasImei || used)) return 'device';
+  return 'other';
+}
+function recvImei(m) {
+  const t = String(m || '').match(/(^|[\s\/(])((?=[0-9a-z]*\d)[0-9a-z]{4})(?=$|[\s,.;)\/])/i);
+  return t ? t[2] : '';
+}
+function recvCollect(stores, names) {
+  const out = { device: [], repair: [] };
+  (names || storeKeysOf(stores)).forEach(name => {
+    const st = stores && stores[name];
+    if (!st || !Array.isArray(st.sheets)) return;
+    st.sheets.forEach(sh => (sh.prihod || []).forEach(e => {
+      const k = prihodKind(e.model);
+      if (k !== 'device' && k !== 'repair') return;
+      out[k].push({ model: String(e.model || '').trim(), imei: recvImei(e.model), sum: (e.price || 0) * (e.qty || 1), store: name, seller: (e.seller || '').trim() });
+    }));
+  });
+  return out;
+}
+function recvSum(list) { return list.reduce((a, x) => a + x.sum, 0); }
+function recvBarHtml(r, kind) {
+  let h = '';
+  if (r.device.length) h += '<button type="button" class="recv-chip" onclick="openRecv(\'' + kind + '\')">📥 Принято телефонов: <b>' + r.device.length + ' шт</b> · ' + fmt(recvSum(r.device)) + '$</button>';
+  if (r.repair.length) h += '<button type="button" class="recv-chip repair" onclick="openRecv(\'' + kind + '\')">🔧 Ремонт: <b>' + r.repair.length + ' шт</b> · ' + fmt(recvSum(r.repair)) + '$</button>';
+  return h;
+}
+function renderRecvBar() {
+  const bar = document.getElementById('recvBar');
+  if (bar) bar.innerHTML = recvBarHtml(recvCollect(data, STORE_NAMES), 'cur');
+}
+function recvListHtml(list, withCopy, key) {
+  if (!list.length) return '<div class="st-empty">Нет записей.</div>';
+  return '<table class="recv-table"><thead><tr><th></th><th>Модель</th><th>Магазин</th><th style="text-align:right">Сумма</th></tr></thead><tbody>' +
+    list.map((x, i) => {
+      const name = x.imei ? x.model.replace(new RegExp('(^|[\\s\\/(])' + x.imei + '(?=$|[\\s,.;)\\/])'), '$1').replace(/\s+/g, ' ').trim() : x.model;
+      return '<tr><td class="n">' + (i + 1) + '.</td><td>' + esc(name) + (x.imei ? '<span class="recv-imei">' + esc(x.imei) + '</span>' : '') + '</td>' +
+        '<td class="st">' + esc(x.store) + '</td><td class="s">' + fmt(x.sum) + '$</td></tr>';
+    }).join('') + '</tbody></table>';
+}
+function recvCopyText(title, list) {
+  return title + ' — ' + list.length + ' шт · ' + fmt(recvSum(list)) + '$\n\n' +
+    list.map((x, i) => (i + 1) + '. ' + x.model + ' — ' + fmt(x.sum) + '$ (' + x.store + ')').join('\n');
+}
+let _recvData = null;
+function openRecv(kind) {
+  let r, sub;
+  if (kind === 'hist' && history[window._histIndex]) {
+    const day = history[window._histIndex];
+    r = recvCollect(day.stores, storeKeysOf(day.stores)); sub = 'Смена: ' + (day.label || '');
+  } else { r = recvCollect(data, STORE_NAMES); sub = 'Текущая смена'; }
+  _recvData = r;
+  document.getElementById('recvSub').textContent = sub + ' · записи прихода с моделью и IMEI';
+  let h = '<div class="recv-sec"><span>📥 Принято телефонов — ' + r.device.length + ' шт</span><span class="tot">' + fmt(recvSum(r.device)) + '$</span>' +
+    (r.device.length ? '<button class="copy-btn" id="recvCopyD" onclick="recvCopy(\'device\', this)">Копировать</button>' : '') + '</div>' +
+    recvListHtml(r.device);
+  if (r.repair.length) {
+    h += '<div class="recv-sec"><span>🔧 Ремонт — ' + r.repair.length + ' шт</span><span class="tot" style="color:#8a5a00">' + fmt(recvSum(r.repair)) + '$</span>' +
+      '<button class="copy-btn" onclick="recvCopy(\'repair\', this)">Копировать</button></div>' + recvListHtml(r.repair);
+  }
+  h += '<div class="st-note" style="margin-top:12px;">Принятым считается приход, где есть марка/модель и 4 знака IMEI (или «б/у»). «ishonch / …», Check, imkon — это оплата, они в плашках каналов. Записи с «REMONT» — отдельно.</div>';
+  document.getElementById('recvBody').innerHTML = h;
+  document.getElementById('recvOverlay').classList.add('open');
+}
+function recvCopy(k, btn) {
+  if (!_recvData) return;
+  const text = recvCopyText(k === 'repair' ? 'Ремонт' : 'Принято телефонов', _recvData[k]);
+  const done = () => { const o = btn.textContent; btn.textContent = 'Скопировано ✓'; btn.classList.add('done'); setTimeout(() => { btn.textContent = o; btn.classList.remove('done'); }, 1500); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  else fallbackCopy(text, done);
+}
+function closeRecv() { document.getElementById('recvOverlay').classList.remove('open'); }
+
 function renderChannels() {
   const bar = document.getElementById('channelsBar');
   if (!bar) return;
   bar.innerHTML = channelsHtml(data, STORE_NAMES);
+  renderRecvBar();
 }
 // плашки каналов (ishonch, Virtu, Terminal, imkon) для любой смены: текущей или закрытой
 function channelsHtml(stores, names) {
@@ -2625,6 +2737,8 @@ function openHistoryDay(index) {
   document.getElementById('histD').textContent = fmt(s.sumR - s.sumP + s.credit) + '$';
   const hcb = document.getElementById('histChannelsBar');
   if (hcb) hcb.innerHTML = channelsHtml(day.stores, storeKeysOf(day.stores));
+  const hrb = document.getElementById('histRecvBar');
+  if (hrb) hrb.innerHTML = recvBarHtml(recvCollect(day.stores, storeKeysOf(day.stores)), 'hist');
 
   // итог по продавцам за этот закрытый день
   const sel = sellersSummaryFrom(day.stores);
@@ -3450,6 +3564,7 @@ document.addEventListener('keydown', e => {
     closeCheck();
     closeCash();
     closeStatsImage();
+    closeRecv();
   }
   if (e.key === 'Enter' && document.getElementById('overlay').classList.contains('open')) saveEntry();
 });
@@ -4317,7 +4432,7 @@ const CATEGORIES = [
   { key: 'android', name: 'Android', color: '#1a8a3a',
     kw: ['samsung', 'galaxy', 'самсунг', 'redmi', 'редми', 'xiaomi', 'сяоми', 'ксиоми', 'poco', 'поко', 'realme', 'реалми', 'oppo', 'vivo', 'honor', 'хонор',
          'huawei', 'хуавей', 'tecno', 'текно', 'infinix', 'инфиникс', 'oneplus', 'pixel', 'nokia', 'нокиа', 'motorola', '=moto', 'zte', 'itel', 'meizu',
-         'blackview', 'oukitel', 'doogee', 'umidigi', 'android', 'андроид', 'spark', 'camon'] },
+         'blackview', 'oukitel', 'doogee', 'umidigi', 'android', 'андроид', 'spark', 'camon', '7tech'] },
 ];
 const CAT_OTHER = { key: 'other', name: 'Другое', color: '#8f99a5' };
 let statsCatPeriod = 'shift';
@@ -4840,6 +4955,12 @@ function renderStats() {
   const st = new Date(statsStartTs());
   const pd = x => String(x).padStart(2, '0');
   const stVal = st.getFullYear() + '-' + pd(st.getMonth() + 1) + '-' + pd(st.getDate());
+  if (statsTab === 'shift') {
+    const rc = recvCollect(data, STORE_NAMES);
+    html += '<div class="st-title">📥 Принято телефонов — ' + rc.device.length + ' шт · ' + fmt(recvSum(rc.device)) + '$' +
+      (rc.repair.length ? ' &nbsp;·&nbsp; 🔧 Ремонт — ' + rc.repair.length + ' шт · ' + fmt(recvSum(rc.repair)) + '$' : '') + '</div>' +
+      (rc.device.length || rc.repair.length ? '<button type="button" class="btn btn-ghost" style="margin-bottom:12px;" onclick="openRecv(\'cur\')">Открыть список</button>' : '<div class="st-empty">За смену телефонов не принимали.</div>');
+  }
   html += '<div class="st-note">Статистика ведётся с ' +
     '<input type="date" value="' + stVal + '" onchange="setStatsStart(this.value)" style="font:inherit;font-size:12px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;color:var(--ink);"> ' +
     '(закрытые после этой даты дни + текущая смена). Считаются записи расхода с указанным продавцом.</div>';
