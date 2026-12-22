@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Makon Mobile — Накладные</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Makon">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="https://juraboyzxc.github.io/JoraMM/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
@@ -85,6 +90,15 @@
     .draft-panel textarea { min-height: 240px; }
   }
 
+  .sync-dot { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; cursor: pointer; border: 1px solid transparent; }
+  .sync-dot.ok { background: #e6f4ea; color: #1e7b3a; border-color: #bfe3c9; }
+  .sync-dot.pending { background: #fff4dc; color: #8a5a00; border-color: #f0d9a5; }
+  .sync-dot.error { background: #fde8e8; color: #b00020; border-color: #f3c0c0; }
+  .sync-dot.off { background: #eeece6; color: #77746b; border-color: #dcd8cd; }
+  #cloudOverlay { z-index: 10000; display: none; }
+  #cloudOverlay input { margin-bottom: 10px; }
+  .cloud-later { margin-top: 10px; background: none; border: none; color: #77746b; font-size: 14px; cursor: pointer; text-decoration: underline; }
+  .menu-cloud-info { padding: 2px 14px 6px; font-size: 12px; color: #8a877e; word-break: break-all; }
   .login-overlay {
     position: fixed; inset: 0; z-index: 9999;
     background: #e9e6dd; display: flex; align-items: center; justify-content: center; padding: 20px;
@@ -784,6 +798,17 @@
     <button class="login-btn" onclick="tryLogin()">Войти</button>
   </div>
 </div>
+<div class="login-overlay" id="cloudOverlay">
+  <div class="login-box">
+    <div class="login-logo">Makon <span>Mobile</span></div>
+    <div class="login-sub">☁ Вход в облако — одни данные на Mac и телефоне</div>
+    <input type="email" id="cloudEmail" placeholder="Почта" autocomplete="username" autocapitalize="off" onkeydown="if(event.key==='Enter')document.getElementById('cloudPass').focus()">
+    <input type="password" id="cloudPass" placeholder="Пароль" autocomplete="current-password" onkeydown="if(event.key==='Enter')cloudLogin()">
+    <div class="login-err" id="cloudErr"></div>
+    <button class="login-btn" id="cloudBtn" onclick="cloudLogin()">Войти</button>
+    <button class="cloud-later" id="cloudLater" onclick="cloudLater()">Позже — работать без облака</button>
+  </div>
+</div>
 <div class="wrap" id="appWrap" style="display:none;">
   <div class="masthead">
     <div class="brand" onclick="goHome()">Makon <span>Mobile</span></div>
@@ -795,6 +820,7 @@
       <div id="gSearchResults" class="gsearch-drop"></div>
     </div>
     <div class="mast-right">
+      <span class="sync-dot off" id="syncDot" onclick="cloudMenu()" title="Облако">☁</span>
       <div class="date" id="today"></div>
       <div class="menu-wrap" id="menuWrap">
         <button class="menu-btn" id="menuBtn" onclick="toggleMenu(event)">☰ Меню</button>
@@ -803,7 +829,9 @@
           <button class="menu-item" onclick="openManagePanel('staff')">👥 Сотрудники</button>
           <button class="menu-item" onclick="openStats('shift')">📈 Статистика</button>
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 21.12.2026, 20:40</div>
+          <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
+          <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 22.12.2026, 12:00 · ☁ облако</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1290,6 +1318,7 @@ function tryLogin() {
     try { sessionStorage.setItem(LOGIN_KEY, '1'); } catch (e) {}
     err.textContent = '';
     showApp();
+    if (typeof cloudAskAfterPin === 'function') cloudAskAfterPin();
   } else {
     err.textContent = 'Неверный пароль';
     inp.value = '';
@@ -1309,6 +1338,12 @@ function logout() {
 
 // если уже входили в этой сессии — не спрашиваем снова
 (function checkLogin() {
+  // без пароля (телефон, открыт по ссылке) вход — через облако
+  if (!APP_PASSWORD) {
+    document.getElementById('loginOverlay').style.display = 'none';
+    document.querySelectorAll('.logout-btn').forEach(b => { b.style.display = 'none'; });
+    return;
+  }
   let ok = false;
   try { ok = sessionStorage.getItem(LOGIN_KEY) === '1'; } catch (e) {}
   if (ok) {
@@ -4742,7 +4777,369 @@ const DRAFT_KEY = 'makon_draft_v1';
   });
 })();
 
-(async () => { await load(); loadExpenses(); loadCash(); statsStartTs(); try { localStorage.removeItem('makon_tg_v1'); } catch (e) {} const mig = migrateAutoRowsToExpenses(); if (addDayRows() || mig) { await save(); await saveExpenses(); } goHome(); })();
+// ================= ☁ облако (Supabase): одни данные на Mac и телефоне =================
+// Данные по-прежнему лежат в localStorage (как раньше), а этот блок копирует их в облако
+// и подтягивает чужие изменения. Магазины хранятся по отдельности, чтобы продажи
+// в разных магазинах не перезаписывали друг друга.
+const SB_URL = 'https://hbbwtwedenvivszstjic.supabase.co';
+const SB_KEY = 'sb_publishable_jWTmlBOZF3FXck7bp5JJ0A_iwidwZDm';
+const SYNC_DEVICE_KEY = 'makon_sync_device_v1';
+const SYNC_DIRTY_KEY = 'makon_sync_dirty_v1';
+const SYNC_META_KEY = 'makon_sync_meta_v1';
+const SYNC_EXTRA_KEYS = ['makon_cashcounts_v2', 'makon_stats_start_v1', 'makon_stats_from_dec1_v1', 'makon_draft_v1'];
+const sync = {
+  client: null, user: null, ready: false, applying: false, starting: false,
+  timers: {}, lastPushed: {}, device: '', status: 'off', channel: null,
+  refreshPending: false, refreshTimer: null, retryTimer: null
+};
+function isSyncKey(k) {
+  if (!k || typeof k !== 'string' || !k.startsWith('makon_')) return false;
+  if (BACKUP_KEYS.includes(k) || SYNC_EXTRA_KEYS.includes(k)) return true;
+  return /^makon_(copybase|snaps)_/.test(k);
+}
+function syncLocalKeys() {
+  const out = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (isSyncKey(k)) out.push(k); } } catch (e) {}
+  return out;
+}
+function syncDirty() { try { return JSON.parse(localStorage.getItem(SYNC_DIRTY_KEY) || '[]') || []; } catch (e) { return []; } }
+function syncSetDirty(list) { try { syncRawSet(SYNC_DIRTY_KEY, JSON.stringify(Array.from(new Set(list)))); } catch (e) {} }
+function syncMarkDirty(k) { const d = syncDirty(); if (!d.includes(k)) { d.push(k); syncSetDirty(d); } }
+function syncClearDirty(k) { syncSetDirty(syncDirty().filter(x => x !== k)); }
+
+// запись в localStorage мимо перехвата (чтобы не отправлять обратно в облако)
+const _lsSet = Storage.prototype.setItem, _lsRemove = Storage.prototype.removeItem;
+function syncRawSet(k, v) { _lsSet.call(localStorage, k, v); }
+function syncRawRemove(k) { _lsRemove.call(localStorage, k); }
+Storage.prototype.setItem = function (k, v) {
+  _lsSet.call(this, k, v);
+  if (this === localStorage && !sync.applying && isSyncKey(k)) syncQueue(k);
+};
+Storage.prototype.removeItem = function (k) {
+  _lsRemove.call(this, k);
+  if (this === localStorage && !sync.applying && isSyncKey(k)) syncQueue(k);
+};
+
+// один ключ localStorage -> строки в облаке
+function syncUnits(k) {
+  let raw = null;
+  try { raw = localStorage.getItem(k); } catch (e) {}
+  if (k !== STORAGE_KEY) return [{ key: k, value: raw }];
+  let obj = {};
+  try { obj = raw ? JSON.parse(raw) || {} : {}; } catch (e) { obj = {}; }
+  const units = Object.keys(obj).map(n => ({ key: 'store:' + n, value: JSON.stringify(obj[n]) }));
+  // магазин удалён у нас — удаляем и в облаке
+  Object.keys(sync.lastPushed).forEach(ck => {
+    if (ck.startsWith('store:') && sync.lastPushed[ck] != null && !(ck.slice(6) in obj)) units.push({ key: ck, value: null });
+  });
+  return units;
+}
+function syncQueue(k) {
+  syncMarkDirty(k);
+  if (!sync.ready) { syncSetStatus(sync.user ? 'pending' : sync.status); return; }
+  syncSetStatus('pending');
+  clearTimeout(sync.timers[k]);
+  sync.timers[k] = setTimeout(() => { delete sync.timers[k]; syncPush(k); }, 500);
+}
+async function syncPush(k) {
+  if (!sync.ready || !sync.client) return false;
+  const units = syncUnits(k).filter(u => sync.lastPushed[u.key] !== u.value);
+  try {
+    const up = units.filter(u => u.value != null).map(u => ({ key: u.key, value: u.value, device: sync.device }));
+    const del = units.filter(u => u.value == null).map(u => u.key);
+    if (up.length) { const { error } = await sync.client.from('kv').upsert(up); if (error) throw error; }
+    if (del.length) { const { error } = await sync.client.from('kv').delete().in('key', del); if (error) throw error; }
+    units.forEach(u => { sync.lastPushed[u.key] = u.value; });
+    syncClearDirty(k);
+    if (!syncDirty().length && !Object.keys(sync.timers).length) syncSetStatus('ok');
+    return true;
+  } catch (e) {
+    console.error('sync push', k, e);
+    syncSetStatus('error');
+    clearTimeout(sync.retryTimer);
+    sync.retryTimer = setTimeout(syncPushDirty, 10000);
+    return false;
+  }
+}
+async function syncPushDirty() {
+  for (const k of syncDirty()) { if (!(await syncPush(k))) return; }
+  if (!syncDirty().length) syncSetStatus('ok');
+}
+
+// строка из облака -> localStorage
+function syncApplyRow(key, value) {
+  sync.applying = true;
+  try {
+    if (key.startsWith('store:')) {
+      const name = key.slice(6);
+      let obj = {};
+      try { obj = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch (e) { obj = {}; }
+      if (value == null) delete obj[name]; else obj[name] = JSON.parse(value);
+      syncRawSet(STORAGE_KEY, JSON.stringify(obj));
+    } else if (isSyncKey(key)) {
+      if (value == null) syncRawRemove(key); else syncRawSet(key, value);
+    }
+    sync.lastPushed[key] = value;
+  } catch (e) { console.error('sync apply', key, e); }
+  sync.applying = false;
+}
+function syncLocalKeyOf(cloudKey) { return cloudKey.startsWith('store:') ? STORAGE_KEY : cloudKey; }
+function syncLocalHasData() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+    if (Object.values(obj).some(st => st && st.sheets && st.sheets.some(sh => (sh.rashod || []).some(e => e && e.model) || (sh.prihod || []).some(e => e && e.model)))) return true;
+    const h = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    return Array.isArray(h) && h.length > 0;
+  } catch (e) { return false; }
+}
+
+// полная сверка с облаком: при входе, при возвращении в программу, после потери сети
+async function syncPullAll(first) {
+  const { data: rows, error } = await sync.client.from('kv').select('key,value').limit(10000);
+  if (error) throw error;
+  let meta = null;
+  try { meta = localStorage.getItem(SYNC_META_KEY); } catch (e) {}
+  // устройство ещё ни разу не синхронизировалось: его «правки» до входа (пустые магазины по умолчанию) не считаем
+  if (first && !meta) syncSetDirty([]);
+  const dirty = syncDirty();
+  const pendingLocal = new Set(dirty.concat(Object.keys(sync.timers)));
+  if (!rows.length) {
+    // облако пустое: первое устройство отправляет туда свои данные
+    if (!syncLocalHasData()) return 'empty';
+    syncSetDirty(syncLocalKeys());
+    return 'upload';
+  }
+  if (first) {
+    if (!meta && syncLocalHasData()) {
+      const ok = confirm('В облаке уже есть данные Makon Mobile.\n\nЗаменить данные на этом устройстве данными из облака?\n(Перед заменой скачается резервная копия этого устройства.)\n\nОтмена — не подключать облако на этом устройстве.');
+      if (!ok) return 'cancel';
+      try { downloadBackup(); } catch (e) {}
+      syncSetDirty([]);
+      pendingLocal.clear();
+    }
+  }
+  let changed = false;
+  const seen = new Set();
+  rows.forEach(r => {
+    seen.add(r.key);
+    if (pendingLocal.has(syncLocalKeyOf(r.key))) return;   // у нас есть неотправленные правки — они главнее
+    if (sync.lastPushed[r.key] === r.value) return;
+    let cur;
+    if (r.key.startsWith('store:')) {
+      try { const o = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; cur = r.key.slice(6) in o ? JSON.stringify(o[r.key.slice(6)]) : null; } catch (e) { cur = null; }
+    } else { try { cur = localStorage.getItem(r.key); } catch (e) { cur = null; } }
+    if (cur !== r.value) { syncApplyRow(r.key, r.value); changed = true; }
+    else sync.lastPushed[r.key] = r.value;
+  });
+  // у нас есть ключи, которых нет в облаке — отправим
+  const add = syncLocalKeys().filter(k => {
+    if (k === STORAGE_KEY) return syncUnits(k).some(u => u.value != null && !seen.has(u.key));
+    return !seen.has(k);
+  });
+  if (add.length) syncSetDirty(syncDirty().concat(add));
+  return changed ? 'changed' : 'same';
+}
+
+async function syncStart() {
+  if (sync.starting || sync.ready) return;
+  sync.starting = true;
+  try {
+    const res = await syncPullAll(true);
+    if (res === 'cancel') { await sync.client.auth.signOut(); sync.starting = false; return; }
+    try { syncRawSet(SYNC_META_KEY, JSON.stringify({ since: new Date().toISOString(), email: sync.user.email })); } catch (e) {}
+    sync.ready = true;
+    syncSubscribe();
+    await syncPushDirty();
+    if (res === 'changed') syncRefreshUI();
+    if (res === 'upload') showToast('☁ Данные загружены в облако');
+    syncSetStatus(syncDirty().length ? 'pending' : 'ok');
+  } catch (e) {
+    console.error('sync start', e);
+    syncSetStatus('error');
+    setTimeout(() => { sync.starting = false; syncStart(); }, 15000);
+    return;
+  }
+  sync.starting = false;
+}
+function syncSubscribe() {
+  if (sync.channel) { try { sync.client.removeChannel(sync.channel); } catch (e) {} }
+  sync.channel = sync.client.channel('kv-changes')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'kv' }, async (p) => {
+      const n = p.new || {}, o = p.old || {};
+      const key = n.key || o.key;
+      if (!key || n.device === sync.device) return;
+      if (sync.timers[syncLocalKeyOf(key)]) return;   // мы как раз правим это место — наша версия уйдёт следом
+      let value = null;
+      if (p.eventType !== 'DELETE') {
+        const { data: row, error } = await sync.client.from('kv').select('value').eq('key', key).maybeSingle();
+        if (error) return;
+        value = row ? row.value : null;
+      }
+      if (sync.lastPushed[key] === value) return;
+      syncApplyRow(key, value);
+      syncRefreshUI();
+    })
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') { if (sync.status !== 'pending') syncSetStatus('ok'); }
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') syncSetStatus('error');
+    });
+}
+async function syncResync() {
+  if (!sync.ready) return;
+  try {
+    const res = await syncPullAll(false);
+    await syncPushDirty();
+    if (res === 'changed') syncRefreshUI();
+    syncSubscribe();
+  } catch (e) { syncSetStatus('error'); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncResync(); });
+window.addEventListener('online', syncResync);
+
+// перерисовать экран после изменений с другого устройства (не мешая вводу)
+function syncTyping() {
+  const ae = document.activeElement;
+  return !!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.id !== 'gSearch');
+}
+function syncRefreshUI() {
+  clearTimeout(sync.refreshTimer);
+  sync.refreshTimer = setTimeout(async () => {
+    if (syncTyping() || document.getElementById('overlay').classList.contains('open')) { sync.refreshPending = true; return; }
+    sync.refreshPending = false;
+    try {
+      await load(); loadExpenses(); loadCash();
+      if (view === 'store' && activeStore && data[activeStore]) renderStore();
+      else if (view === 'history' && history[window._histIndex]) openHistoryDay(window._histIndex);
+      else if (view === 'history') goHome();
+      else renderHome();
+      const isOpen = id => { const el = document.getElementById(id); return el && el.classList.contains('open'); };
+      if (isOpen('ratingOverlay')) openRating();
+      if (isOpen('statsOverlay')) renderStats();
+      if (isOpen('cashOverlay')) renderCash();
+      if (isOpen('checkOverlay')) renderCheck();
+      if (isOpen('expOverlay')) renderExpenses();
+      if (isOpen('manageOverlay')) { renderManageStores(); renderManageStaff(); }
+    } catch (e) { console.error('sync refresh', e); }
+  }, 250);
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (sync.refreshPending && !syncTyping()) syncRefreshUI(); }, 400));
+setInterval(() => { if (sync.refreshPending && !syncTyping()) syncRefreshUI(); }, 3000);
+
+// значок состояния в шапке
+function syncSetStatus(s) {
+  sync.status = s;
+  const el = document.getElementById('syncDot');
+  if (!el) return;
+  const map = {
+    off: ['☁ не подключено', 'off'], ok: ['☁ сохранено', 'ok'], pending: ['☁ сохраняю…', 'pending'],
+    error: ['☁ нет связи', 'error'], local: ['☁ без облака', 'off']
+  };
+  const m = map[s] || map.off;
+  el.textContent = m[0];
+  el.className = 'sync-dot ' + m[1];
+  const mi = document.getElementById('cloudMenuInfo');
+  if (mi) mi.textContent = sync.user ? ('Облако: ' + sync.user.email) : 'Облако не подключено';
+}
+function showToast(text) {
+  const d = document.createElement('div');
+  d.textContent = text;
+  d.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:10px;font:600 14px -apple-system,sans-serif;z-index:99999;box-shadow:0 4px 14px rgba(0,0,0,.2)';
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 4000);
+}
+
+// ---------- вход в облако ----------
+function cloudShow(blocking) {
+  const ov = document.getElementById('cloudOverlay');
+  document.getElementById('cloudLater').style.display = blocking ? 'none' : '';
+  document.getElementById('cloudErr').textContent = '';
+  ov.style.display = 'flex';
+  setTimeout(() => { const i = document.getElementById('cloudEmail'); if (i && !i.value) i.focus(); else { const p = document.getElementById('cloudPass'); if (p) p.focus(); } }, 100);
+}
+function cloudHide() { document.getElementById('cloudOverlay').style.display = 'none'; }
+function cloudLater() { cloudHide(); syncSetStatus('local'); try { sessionStorage.setItem('makon_cloud_asked', '1'); } catch (e) {} }
+// на Mac после ввода пароля один раз за сессию предлагаем войти в облако
+function cloudAskAfterPin() {
+  let asked = false;
+  try { asked = sessionStorage.getItem('makon_cloud_asked') === '1'; } catch (e) {}
+  if (APP_PASSWORD && sync.client && !sync.user && !asked) cloudShow(false);
+}
+async function cloudLogin() {
+  const email = document.getElementById('cloudEmail').value.trim();
+  const pass = document.getElementById('cloudPass').value;
+  const err = document.getElementById('cloudErr');
+  const btn = document.getElementById('cloudBtn');
+  if (!email || !pass) { err.textContent = 'Введите почту и пароль'; return; }
+  btn.disabled = true; btn.textContent = 'Вхожу…'; err.textContent = '';
+  try {
+    const { data: res, error } = await sync.client.auth.signInWithPassword({ email: email, password: pass });
+    if (error) throw error;
+    document.getElementById('cloudPass').value = '';
+    await cloudAfterLogin(res.user);
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    err.textContent = /invalid login/i.test(msg) ? 'Неверная почта или пароль' : (/fetch|network/i.test(msg) ? 'Нет интернета' : msg);
+  }
+  btn.disabled = false; btn.textContent = 'Войти';
+}
+async function cloudAfterLogin(user) {
+  const { data: me, error } = await sync.client.from('app_users').select('user_id').eq('user_id', user.id).maybeSingle();
+  if (error || !me) {
+    await sync.client.auth.signOut();
+    document.getElementById('cloudErr').textContent = 'У этого аккаунта нет доступа к Makon Mobile';
+    cloudShow(!APP_PASSWORD);
+    return;
+  }
+  sync.user = user;
+  cloudHide();
+  if (!APP_PASSWORD) showApp();   // на Mac пароль входа остаётся
+  syncSetStatus('pending');
+  return syncStart();
+}
+async function cloudLogout() {
+  if (!sync.client || !sync.user) { cloudShow(false); return; }
+  if (syncDirty().length && !confirm('Не все изменения ещё отправлены в облако. Всё равно выйти?')) return;
+  if (!confirm('Выйти из облака на этом устройстве? Данные перестанут обновляться.')) return;
+  try { await sync.client.auth.signOut(); } catch (e) {}
+  if (sync.channel) { try { sync.client.removeChannel(sync.channel); } catch (e) {} }
+  sync.user = null; sync.ready = false; sync.channel = null;
+  try { syncRawRemove(SYNC_META_KEY); } catch (e) {}
+  syncSetStatus('off');
+  if (!APP_PASSWORD) cloudShow(true);
+}
+function cloudMenu() {
+  closeMenu && closeMenu();
+  if (sync.user) cloudLogout(); else if (sync.client) cloudShow(false); else alert('Облако недоступно: нет интернета.');
+}
+
+async function syncBoot() {
+  const lib = window.supabase && window.supabase.createClient;
+  if (!lib) {
+    syncSetStatus('local');
+    if (!APP_PASSWORD) { document.getElementById('cloudErr').textContent = 'Нет связи с облаком. Проверьте интернет и обновите страницу.'; cloudShow(true); document.getElementById('cloudBtn').disabled = true; }
+    return;
+  }
+  try {
+    let id = localStorage.getItem(SYNC_DEVICE_KEY);
+    if (!id) { id = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); syncRawSet(SYNC_DEVICE_KEY, id); }
+    sync.device = id;
+  } catch (e) { sync.device = 'd' + Math.random().toString(36).slice(2, 10); }
+  sync.client = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'makon_cloud_auth' } });
+  sync.client.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && sync.user) { sync.user = null; sync.ready = false; syncSetStatus('off'); } });
+  let s = null;
+  try { s = (await sync.client.auth.getSession()).data; } catch (e) {}
+  if (s && s.session && s.session.user) {
+    // ждём первую сверку с облаком (не дольше 6 секунд), чтобы программа открылась уже со свежими данными
+    await Promise.race([cloudAfterLogin(s.session.user), new Promise(r => setTimeout(r, 6000))]);
+  } else {
+    syncSetStatus('off');
+    // на телефоне без облака не пускаем; на Mac — предлагаем войти после пароля
+    if (!APP_PASSWORD) cloudShow(true);
+    else if (document.getElementById('appWrap').style.display !== 'none') cloudAskAfterPin();
+  }
+}
+
+(async () => { try { await syncBoot(); } catch (e) { console.error('sync boot', e); } await load(); loadExpenses(); loadCash(); statsStartTs(); try { localStorage.removeItem('makon_tg_v1'); } catch (e) {} const mig = migrateAutoRowsToExpenses(); if (addDayRows() || mig) { await save(); await saveExpenses(); } goHome(); })();
 </script>
 </body>
 </html>
