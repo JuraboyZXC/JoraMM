@@ -92,6 +92,8 @@
     .draft-panel textarea { min-height: 240px; }
   }
 
+  .seller-chip.sb-total { background: var(--ink, #16181d); color: #fff; border-color: var(--ink, #16181d); font-weight: 800; }
+  .seller-chip.sb-total .cnt { color: #fff; }
   .sync-dot { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; cursor: pointer; border: 1px solid transparent; }
   .sync-dot.ok { background: #e6f4ea; color: #1e7b3a; border-color: #bfe3c9; }
   .sync-dot.pending { background: #fff4dc; color: #8a5a00; border-color: #f0d9a5; }
@@ -928,7 +930,7 @@
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 22.12.2026, 12:15 · иконка крупнее</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 22.12.2026, 13:30 · всего продаж на главной</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1933,7 +1935,11 @@ function renderSellers() {
   });
   const entries = Object.keys(counts).map(k => [k, counts[k]]).sort((a, b) => b[1] - a[1]);
   if (!entries.length) { bar.innerHTML = ''; return; }
+  // общее число продаж за смену — так же, как во вкладке «Смена» статистики
+  let total = entries.reduce((a, x) => a + x[1], 0);
+  try { total = statsPeriodData('shift').total; } catch (e) {}
   bar.innerHTML = '<span class="sb-title">Продажи:</span>' +
+    '<span class="seller-chip sb-total" title="Всего продаж за смену">Всего <span class="cnt">' + total + ' шт</span></span>' +
     entries.map(([name, n]) =>
       '<span class="seller-chip"><b>' + esc(name) + '</b> <span class="cnt">' + n + ' шт</span></span>'
     ).join('');
