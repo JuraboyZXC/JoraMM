@@ -953,7 +953,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 23.12.2026, 11:15 · картинка в Telegram</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 23.12.2026, 14:30 · накладные в личку</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1100,6 +1100,7 @@
     <div class="hist-day-head">
       <span id="histDayDate"></span>
       <button class="btn btn-print" onclick="printHistoryDay()">🖨 Печать всех</button>
+      <button class="btn btn-ghost" onclick="tgSendHistDay()">📤 В личку</button>
     </div>
     <div class="totals totals-3">
       <div class="total-card r"><div class="lbl">Расход за день</div><div class="val" id="histR">0$</div><div class="cnt">все магазины</div></div>
@@ -2075,6 +2076,14 @@ async function openTgSettings() {
       '<button class="btn btn-primary" onclick="tgFindChats()">🔍 Найти группу</button>' +
       (chat ? '<button class="btn btn-ghost" onclick="tgTest(this)">Отправить проверку</button>' : '') +
     '</div><div id="tgChats"></div>' +
+    '<div class="recv-sec" style="margin-top:18px;"><span>👤 Вам в личку (после «Конец дня»)</span></div>' +
+    '<div class="tg-row"><span>Личный чат</span><b>' + (tgDm() ? esc(tgDm().title) : 'не выбран') + '</b></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">' +
+      '<button class="btn btn-primary" onclick="tgFindDm()">🔍 Найти меня</button>' +
+      (tgDm() ? '<button class="btn btn-ghost" onclick="tgTestDm(this)">Проверка в личку</button>' : '') +
+    '</div><div id="tgDms"></div>' +
+    '<div class="st-note" style="margin-top:6px;">Чтобы бот мог писать вам: откройте бота в Telegram, нажмите «Start» (Начать), затем «🔍 Найти меня». После «Конец дня» придут PDF накладных и итоги ishonch / imkon / MK Virtu.</div>' +
+    '<div class="recv-sec" style="margin-top:18px;"><span>👥 Группа</span></div>' +
     '<ol class="tg-steps"><li>Добавьте бота в вашу Telegram-группу.</li><li>Отправьте в группе команду <b id="tgCmd">/start</b> — обычное «привет» бот в группе не видит.</li><li>Нажмите «🔍 Найти группу» и выберите её.</li></ol>';
   try { const r = await tgCall('status'); document.getElementById('tgBotName').textContent = '@' + r.bot; window._tgBot = r.bot; const c = document.getElementById('tgCmd'); if (c) c.textContent = '/start@' + r.bot; }
   catch (e) { const el = document.getElementById('tgBotName'); if (el) el.textContent = e.message; }
@@ -2085,11 +2094,100 @@ async function tgFindChats() {
   box.innerHTML = '<div class="st-note">Ищу…</div>';
   try {
     const r = await tgCall('chats');
-    window._tgChats = r.chats || [];
+    window._tgChats = (r.chats || []).filter(c => c.type !== 'private');
     if (!window._tgChats.length) { box.innerHTML = '<div class="st-empty">Группа не найдена. Отправьте в группе команду <b>/start' + (window._tgBot ? '@' + esc(window._tgBot) : '') + '</b> и через 2–3 секунды нажмите «🔍 Найти группу» ещё раз.</div>'; return; }
     box.innerHTML = window._tgChats.map((c, i) => '<button class="tg-chat-btn" onclick="tgPickChat(' + i + ')">' + esc(c.title) + '</button>').join('');
   } catch (e) { box.innerHTML = '<div class="st-empty">' + esc(e.message) + '</div>'; }
 }
+const TG_DM_KEY = 'makon_tg_dm_v1';
+function tgDm() { try { const c = JSON.parse(localStorage.getItem(TG_DM_KEY) || 'null'); return c && c.id ? c : null; } catch (e) { return null; } }
+async function tgFindDm() {
+  const box = document.getElementById('tgDms');
+  box.innerHTML = '<div class="st-note">Ищу…</div>';
+  try {
+    const r = await tgCall('chats');
+    window._tgDms = (r.chats || []).filter(c => c.type === 'private');
+    if (!window._tgDms.length) { box.innerHTML = '<div class="st-empty">Не нашёл. Откройте бота в Telegram, нажмите «Start» (или напишите ему «привет») и через 2–3 секунды нажмите «🔍 Найти меня» ещё раз.</div>'; return; }
+    box.innerHTML = window._tgDms.map((c, i) => '<button class="tg-chat-btn" onclick="tgPickDm(' + i + ')">👤 ' + esc(c.title) + '</button>').join('');
+  } catch (e) { box.innerHTML = '<div class="st-empty">' + esc(e.message) + '</div>'; }
+}
+function tgPickDm(i) {
+  const c = (window._tgDms || [])[i]; if (!c) return;
+  localStorage.setItem(TG_DM_KEY, JSON.stringify({ id: c.id, title: c.title }));
+  showToast('Личный чат выбран: ' + c.title);
+  setTimeout(openTgSettings, 900);
+}
+async function tgTestDm(btn) {
+  btn.disabled = true;
+  try { await tgCall('send', { target: 'dm', texts: ['✅ Makon Mobile: сюда будут приходить накладные после «Конец дня»'] }); btn.textContent = 'Отправлено ✓'; }
+  catch (e) { alert('Не отправилось: ' + e.message); btn.disabled = false; }
+}
+
+// ---------- 🌙 после «Конец дня»: PDF накладных + итоги ishonch / imkon / MK Virtu — вам в личку ----------
+const DM_CHANNELS = ['ishonch', 'imkon', 'MK Virtu'];
+const VENDOR = 'https://juraboyzxc.github.io/JoraMM/vendor/';
+const VENDOR_SRI = {
+  'html2canvas.min.js': 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H',
+  'jspdf.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3',
+};
+function loadVendor(name) {
+  return new Promise((res, rej) => {
+    if (document.querySelector('script[data-vendor="' + name + '"]')) return res();
+    const sc = document.createElement('script');
+    sc.src = VENDOR + name; sc.integrity = VENDOR_SRI[name]; sc.crossOrigin = 'anonymous'; sc.dataset.vendor = name;
+    sc.onload = () => res(); sc.onerror = () => rej(new Error('не загрузилась библиотека PDF (нет интернета?)'));
+    document.head.appendChild(sc);
+  });
+}
+// накладные дня → PDF (как «Печать всех» → «Сохранить как PDF»)
+async function dayPdfDataUri(stores, dt) {
+  const pages = storesPagesHtml(stores, dt);
+  if (!pages) return null;
+  await loadVendor('html2canvas.min.js'); await loadVendor('jspdf.umd.min.js');
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden;';
+  document.body.appendChild(fr);
+  try {
+    const d = fr.contentDocument;
+    d.open(); d.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + PRINT_CSS + ' body{background:#fff;} .page{width:733px;height:1062px;}</style></head><body>' + pages + '</body></html>'); d.close();
+    await new Promise(r => setTimeout(r, 200));
+    const list = Array.from(d.querySelectorAll('.page'));
+    list.forEach(pg => {   // как при печати: если не влезает — уменьшаем
+      const fit = pg.querySelector('.fit'); if (!fit) return;
+      const avail = pg.clientHeight, h = fit.scrollHeight;
+      if (h > avail) { const k = avail / h; fit.style.transform = 'scale(' + k + ')'; fit.style.width = (100 / k) + '%'; }
+    });
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+    for (let i = 0; i < list.length; i++) {
+      const cv = await window.html2canvas(list[i], { scale: 2, backgroundColor: '#ffffff', logging: false });
+      if (i) pdf.addPage();
+      pdf.addImage(cv.toDataURL('image/jpeg', 0.88), 'JPEG', 8, 8, 194, 281);
+    }
+    return pdf.output('datauristring');
+  } finally { fr.remove(); }
+}
+function dmChannelsText(day) {
+  const t = channelTotals(day.stores, storeKeysOf(day.stores));
+  return '📊 Итоги — ' + (day.label || '') + '\n' +
+    DM_CHANNELS.map(n => n + ' - ' + (t.cnt[n] || 0) + ' шт / ' + fmt(t.sum[n] || 0) + '$').join('\n');
+}
+async function tgSendDayToDm(day, quiet) {
+  if (!day) return;
+  if (!sync.client || !sync.user || !tgDm()) { if (!quiet) alert('Сначала выберите личный чат: Меню → 📤 Telegram-группа → «Найти меня».'); return; }
+  showToast('📤 Готовлю накладные для Telegram…');
+  try {
+    const dt = new Date(day.date);
+    const uri = await dayPdfDataUri(day.stores, dt);
+    const p = x => String(x).padStart(2, '0');
+    if (uri) await tgCall('doc', { target: 'dm', file: uri, filename: 'Накладные ' + p(dt.getDate()) + '.' + p(dt.getMonth() + 1) + '.' + dt.getFullYear() + '.pdf', caption: '🧾 Накладные — ' + (day.label || '') });
+    await tgCall('send', { target: 'dm', texts: [dmChannelsText(day)] });
+    showToast('📤 Накладные и итоги отправлены вам в Telegram');
+  } catch (e) {
+    alert('Telegram: не отправилось — ' + e.message + '\nМожно отправить ещё раз из истории: откройте день → «📤 В личку».');
+  }
+}
+function tgSendHistDay() { tgSendDayToDm(history[window._histIndex], false); }
+
 function tgPickChat(i) {
   const c = (window._tgChats || [])[i]; if (!c) return;
   localStorage.setItem(TG_CHAT_KEY, JSON.stringify({ id: c.id, title: c.title }));
@@ -2191,6 +2289,24 @@ function renderChannels() {
   renderRecvBar();
 }
 // плашки каналов (ishonch, Virtu, Terminal, imkon) для любой смены: текущей или закрытой
+// суммы и количество по каналам прихода (ishonch, Virtu, Terminal, imkon)
+function channelTotals(stores, names) {
+  const sum = {}, cnt = {};
+  PRIHOD_CHANNELS.forEach(c => { sum[c.name] = 0; cnt[c.name] = 0; });
+  (names || storeKeysOf(stores)).forEach(name => {
+    const st = stores && stores[name];
+    if (!st || !Array.isArray(st.sheets)) return;
+    st.sheets.forEach(sh => (sh.prihod || []).forEach(e => {
+      const m = (e.model || '').toLowerCase();
+      PRIHOD_CHANNELS.forEach(c => {
+        if (m.includes(c.anchor) && !(c.exclude && m.includes(c.exclude)) && !(c.require && !m.includes(c.require))) {
+          sum[c.name] += (e.price || 0) * (e.qty || 1); cnt[c.name] += 1;
+        }
+      });
+    }));
+  });
+  return { sum: sum, cnt: cnt };
+}
 function channelsHtml(stores, names) {
   const sum = {}, cnt = {};
   PRIHOD_CHANNELS.forEach(c => { sum[c.name] = 0; cnt[c.name] = 0; });
@@ -2823,6 +2939,8 @@ async function endDay() {
   try { downloadBackup(); } catch (e) { console.error('auto backup failed', e); }
   await Promise.all(pending);
   goHome();
+  // вам в личку: PDF накладных + итоги ishonch / imkon / MK Virtu
+  if (tgDm()) tgSendDayToDm(history[history.length - 1], true);
 }
 
 function openHistoryDay(index) {
@@ -3193,10 +3311,7 @@ function buildPageFor(storeData, dt, sheetCount, sheetIndex, storeName) {
     '</div></section>';
 }
 
-function printDocument(pages, title) {
-  const html =
-    '<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>' + esc(title) + '</title>' +
-    '<style>' +
+const PRINT_CSS =
       '* { box-sizing: border-box; margin: 0; padding: 0; }' +
       'body { font-family: "Times New Roman", serif; color: #000; }' +
       '.page { width: 194mm; height: 281mm; overflow: hidden; }' +
@@ -3213,8 +3328,11 @@ function printDocument(pages, title) {
       'td.n { white-space: nowrap; }' +
       'td.n .pseller { font-size: 16px; font-weight: 900; }' +
       'td.n { width: 36px; }' +
-      '@page { size: A4 portrait; margin: 8mm; }' +
-    '</style></head><body>' + pages +
+      '@page { size: A4 portrait; margin: 8mm; }';
+function printDocument(pages, title) {
+  const html =
+    '<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>' + esc(title) + '</title>' +
+    '<style>' + PRINT_CSS + '</style></head><body>' + pages +
     '<script>' +
       'window.onload=function(){' +
         'var pages=document.querySelectorAll(".page");' +
@@ -3243,18 +3361,22 @@ function printStore(store) {
   printDocument(pages, store + ' — Накладная');
 }
 
-// печать всех магазинов из снимка дня (история)
-function printStoresSnapshot(stores, label) {
-  const dt = new Date(history[window._histIndex] ? history[window._histIndex].date : Date.now());
+// страницы накладных всех магазинов дня (только где есть записи)
+function storesPagesHtml(stores, dt) {
   let pages = '';
   storeKeysOf(stores).forEach(name => {
     const st = stores[name];
-    if (!st) return;
-    // печатаем только магазины, где есть хоть одна запись
-    const hasData = st.sheets.some(s => s.rashod.length || s.prihod.length);
+    if (!st || !Array.isArray(st.sheets)) return;
+    const hasData = st.sheets.some(s => (s.rashod || []).length || (s.prihod || []).length);
     if (!hasData) return;
     st.sheets.forEach((s, i) => { pages += buildPageFor(s, dt, st.sheets.length, i, name); });
   });
+  return pages;
+}
+// печать всех магазинов из снимка дня (история)
+function printStoresSnapshot(stores, label) {
+  const dt = new Date(history[window._histIndex] ? history[window._histIndex].date : Date.now());
+  const pages = storesPagesHtml(stores, dt);
   if (!pages) { alert('За этот день нет записей для печати.'); return; }
   printDocument(pages, label + ' — Накладные');
 }
@@ -5171,7 +5293,7 @@ const SB_KEY = 'sb_publishable_jWTmlBOZF3FXck7bp5JJ0A_iwidwZDm';
 const SYNC_DEVICE_KEY = 'makon_sync_device_v1';
 const SYNC_DIRTY_KEY = 'makon_sync_dirty_v1';
 const SYNC_META_KEY = 'makon_sync_meta_v1';
-const SYNC_EXTRA_KEYS = ['makon_cashcounts_v2', 'makon_stats_start_v1', 'makon_stats_from_dec1_v1', 'makon_draft_v1', 'makon_tg_chat_v1'];
+const SYNC_EXTRA_KEYS = ['makon_cashcounts_v2', 'makon_stats_start_v1', 'makon_stats_from_dec1_v1', 'makon_draft_v1', 'makon_tg_chat_v1', 'makon_tg_dm_v1'];
 const sync = {
   client: null, user: null, ready: false, applying: false, starting: false,
   timers: {}, lastPushed: {}, device: '', status: 'off', channel: null,
