@@ -953,7 +953,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 23.12.2026, 10:55 · поиск группы</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 23.12.2026, 11:15 · картинка в Telegram</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1311,13 +1311,17 @@
   <div class="modal" style="max-width:1000px;border-top-color:#1a8a3a;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
       <h2 style="margin:0;">📸 Отчёт картинкой</h2>
-      <span id="statsImgStatus" style="font-size:14px;font-weight:700;"></span>
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">
+        <span id="statsImgStatus" style="font-size:14px;font-weight:700;"></span>
+        <span id="statsImgTg" style="font-size:14px;font-weight:700;"></span>
+      </span>
     </div>
     <img id="statsImg" alt="Отчёт" style="width:100%;border:1px solid var(--line);border-radius:10px;display:block;">
     <div class="gs-meta" style="margin-top:8px;">Если копирование не сработало: нажмите на картинку правой кнопкой → «Скопировать изображение», или «Скачать».</div>
     <div class="modal-actions" style="margin-top:12px;">
       <button type="button" class="btn btn-ghost" onclick="closeStatsImage()">Закрыть</button>
       <button type="button" class="btn btn-ghost" onclick="downloadStatsImage()">⬇ Скачать</button>
+      <button type="button" class="btn btn-ghost" id="statsImgTgBtn" onclick="tgSendStatsImage()">📤 В Telegram ещё раз</button>
       <button type="button" class="btn btn-cash" onclick="copyStatsImage()">📋 Скопировать ещё раз</button>
     </div>
   </div>
@@ -4993,6 +4997,19 @@ function makeStatsImage() {
   statsImgStatus('', true);
   document.getElementById('statsImgOverlay').classList.add('open');
   copyStatsImage();
+  tgSendStatsImage();   // и сразу в Telegram-группу, если она выбрана
+}
+async function tgSendStatsImage() {
+  const st = document.getElementById('statsImgTg');
+  const show = (t, ok) => { if (st) { st.textContent = t; st.style.color = ok ? '#1a8a3a' : '#b06f00'; } };
+  if (!_statsCanvas) return;
+  if (!sync.client || !sync.user) { show('Telegram: войдите в облако, чтобы отправлять', false); return; }
+  if (!tgChat()) { show('Telegram: группа не выбрана (Меню → 📤 Telegram-группа)', false); return; }
+  show('📤 Отправляю в Telegram…', true);
+  try {
+    const r = await tgCall('photo', { image: _statsCanvas.toDataURL('image/png'), type: 'image/png' });
+    show('📤 Отправлено в «' + (r.chat || 'группу') + '» ✓', true);
+  } catch (e) { show('Telegram: не отправилось — ' + e.message, false); }
 }
 function closeStatsImage() { const o = document.getElementById('statsImgOverlay'); if (o) o.classList.remove('open'); }
 
