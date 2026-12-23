@@ -953,7 +953,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 23.12.2026, 14:30 · накладные в личку</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 23.12.2026, 14:20 · итоги без суммы</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -2169,7 +2169,7 @@ async function dayPdfDataUri(stores, dt) {
 function dmChannelsText(day) {
   const t = channelTotals(day.stores, storeKeysOf(day.stores));
   return '📊 Итоги — ' + (day.label || '') + '\n' +
-    DM_CHANNELS.map(n => n + ' - ' + (t.cnt[n] || 0) + ' шт / ' + fmt(t.sum[n] || 0) + '$').join('\n');
+    DM_CHANNELS.map(n => n + ' - ' + (t.cnt[n] || 0) + ' шт').join('\n');
 }
 async function tgSendDayToDm(day, quiet) {
   if (!day) return;
