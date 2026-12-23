@@ -947,7 +947,7 @@
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 22.12.2026, 13:45 · принятые телефоны</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 23.12.2026, 10:25 · окно ±25 мин</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -2469,8 +2469,8 @@ function stripSeparate(counts) {
   return out;
 }
 
-const YDAY_WINDOW = 20;   // зазор в минутах
-// ищем в последнем закрытом дне срез, ближайший по времени (±20 мин): почасовые отчёты + копирования
+const YDAY_WINDOW = 25;   // зазор в минутах: копирование в 12:00 → вчерашний срез с 11:35 до 12:25
+// ищем в последнем закрытом дне срез, ближайший по времени (±25 мин): почасовые отчёты + копирования
 function findYesterdaySnap(nowMin) {
   if (!history.length) return null;
   const day = history[history.length - 1];
@@ -2597,7 +2597,7 @@ function copySeparate(letter) {
   const snaps = loadSepSnaps(cfg.letter); snaps.push({ time: time, n: n });
   try { localStorage.setItem(cfg.snapsKey, JSON.stringify(snaps)); } catch (e) {}
 
-  // вчера в это время (±20 мин): почасовые отчёты и прошлые копирования
+  // вчера в это время (±25 мин): почасовые отчёты и прошлые копирования
   let yday = null, ysnap = null, bestD = Infinity;
   if (history.length) {
     yday = history[history.length - 1];
