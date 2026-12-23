@@ -953,7 +953,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 23.12.2026, 10:45 · отправка в Telegram</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 23.12.2026, 10:55 · поиск группы</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -2071,8 +2071,8 @@ async function openTgSettings() {
       '<button class="btn btn-primary" onclick="tgFindChats()">🔍 Найти группу</button>' +
       (chat ? '<button class="btn btn-ghost" onclick="tgTest(this)">Отправить проверку</button>' : '') +
     '</div><div id="tgChats"></div>' +
-    '<ol class="tg-steps"><li>Добавьте бота в вашу Telegram-группу.</li><li>Напишите в группе любое сообщение, например «привет».</li><li>Нажмите «🔍 Найти группу» и выберите её.</li></ol>';
-  try { const r = await tgCall('status'); document.getElementById('tgBotName').textContent = '@' + r.bot; }
+    '<ol class="tg-steps"><li>Добавьте бота в вашу Telegram-группу.</li><li>Отправьте в группе команду <b id="tgCmd">/start</b> — обычное «привет» бот в группе не видит.</li><li>Нажмите «🔍 Найти группу» и выберите её.</li></ol>';
+  try { const r = await tgCall('status'); document.getElementById('tgBotName').textContent = '@' + r.bot; window._tgBot = r.bot; const c = document.getElementById('tgCmd'); if (c) c.textContent = '/start@' + r.bot; }
   catch (e) { const el = document.getElementById('tgBotName'); if (el) el.textContent = e.message; }
 }
 function closeTgSettings() { document.getElementById('tgOverlay').classList.remove('open'); }
@@ -2082,7 +2082,7 @@ async function tgFindChats() {
   try {
     const r = await tgCall('chats');
     window._tgChats = r.chats || [];
-    if (!window._tgChats.length) { box.innerHTML = '<div class="st-empty">Группа не найдена. Добавьте бота в группу, напишите там сообщение и нажмите ещё раз.</div>'; return; }
+    if (!window._tgChats.length) { box.innerHTML = '<div class="st-empty">Группа не найдена. Отправьте в группе команду <b>/start' + (window._tgBot ? '@' + esc(window._tgBot) : '') + '</b> и через 2–3 секунды нажмите «🔍 Найти группу» ещё раз.</div>'; return; }
     box.innerHTML = window._tgChats.map((c, i) => '<button class="tg-chat-btn" onclick="tgPickChat(' + i + ')">' + esc(c.title) + '</button>').join('');
   } catch (e) { box.innerHTML = '<div class="st-empty">' + esc(e.message) + '</div>'; }
 }
