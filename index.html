@@ -97,6 +97,10 @@
   .tg-row b { font-size: 15px; }
   .tg-chat-btn { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 11px 14px; border-radius: 10px; border: 1px solid #b7dcef; background: #eef8fd; font: inherit; font-weight: 700; cursor: pointer; }
   .tg-steps { margin: 10px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--ink); }
+  .saved-reps { background: #eef6ff; border: 1px solid #c9ddf7; border-radius: 10px; padding: 10px 14px; font-size: 14px; line-height: 1.9; }
+  .saved-reps .sr { display: inline-block; padding: 0 8px; margin: 0 2px; border-radius: 6px; background: #fff; border: 1px solid #c9ddf7; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .saved-reps .sr.last { background: #1a8a3a; border-color: #1a8a3a; color: #fff; }
+  .saved-reps .sr-note { font-size: 12px; color: var(--muted); line-height: 1.3; }
   .recv-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 16px; }
   .recv-bar:empty { display: none; }
   .recv-chip { display: inline-flex; align-items: baseline; gap: 8px; padding: 8px 14px; border-radius: 10px; border: 1px solid #b9ddd8; background: #e8f5f3; color: #0d5f56; font-weight: 700; font-size: 14px; cursor: pointer; font-family: inherit; }
@@ -953,7 +957,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 12:50 · картинка сегодня + вчера</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 13:00 · список сохранённых отчётов</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1318,6 +1322,7 @@
       </span>
     </div>
     <img id="statsImg" alt="Отчёт" style="width:100%;border:1px solid var(--line);border-radius:10px;display:block;">
+    <div id="statsImgSavedReps" style="margin-top:10px;"></div>
     <div class="gs-meta" style="margin-top:8px;">Если копирование не сработало: нажмите на картинку правой кнопкой → «Скопировать изображение», или «Скачать».</div>
     <div class="modal-actions" style="margin-top:12px;">
       <button type="button" class="btn btn-ghost" onclick="closeStatsImage()">Закрыть</button>
@@ -2457,6 +2462,7 @@ async function saveHourlyReport() {
   reports.push(rep);
   await saveReports();
   renderReports();
+  renderSavedReports();
   ['saveReportBtn'].forEach(id => {
     const btn = document.getElementById(id);
     if (!btn) return;
@@ -5176,8 +5182,20 @@ function makeStatsImage() {
   document.getElementById('statsImg').src = _statsCanvas.toDataURL('image/png');
   statsImgStatus('', true);
   document.getElementById('statsImgOverlay').classList.add('open');
+  renderSavedReports();
   copyStatsImage();
   tgSendStatsImage();   // и сразу в Telegram-группу, если она выбрана
+}
+// список сохранённых за смену отчётов — чтобы видеть, что «Сохранить» нажато
+function savedReportsHtml() {
+  if (!reports.length) return '<div class="saved-reps"><b>💾 Сохранённые отчёты:</b> пока нет</div>';
+  const last = reports[reports.length - 1];
+  return '<div class="saved-reps"><b>💾 Сохранённые отчёты (' + reports.length + '):</b> ' +
+    reports.map((r, i) => '<span class="sr' + (i === reports.length - 1 ? ' last' : '') + '">' + esc(r.time) + '</span>').join(' ') +
+    '<div class="sr-note">Последний: ' + esc(last.time) + '</div></div>';
+}
+function renderSavedReports() {
+  ['statsSavedReps', 'statsImgSavedReps'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = savedReportsHtml(); });
 }
 async function saveReportFromImage(btn) {
   btn.disabled = true;
@@ -5268,6 +5286,7 @@ function renderStats() {
       (rc.repair.length ? ' &nbsp;·&nbsp; 🔧 Ремонт — ' + rc.repair.length + ' шт · ' + fmt(recvSum(rc.repair)) + '$' : '') + '</div>' +
       (rc.device.length || rc.repair.length ? '<button type="button" class="btn btn-ghost" style="margin-bottom:12px;" onclick="openRecv(\'cur\')">Открыть список</button>' : '<div class="st-empty">За смену телефонов не принимали.</div>');
   }
+  if (statsTab === 'shift') html += '<div id="statsSavedReps" style="margin-top:6px;">' + savedReportsHtml() + '</div>';
   html += '<div class="st-note">Статистика ведётся с ' +
     '<input type="date" value="' + stVal + '" onchange="setStatsStart(this.value)" style="font:inherit;font-size:12px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;color:var(--ink);"> ' +
     '(закрытые после этой даты дни + текущая смена). Считаются записи расхода с указанным продавцом.</div>';
