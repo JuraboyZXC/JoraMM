@@ -954,10 +954,11 @@
           <button class="menu-item" onclick="openManagePanel('staff')">👥 Сотрудники</button>
           <button class="menu-item" onclick="openStats('shift')">📈 Статистика</button>
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
+          <button class="menu-item" onclick="openStorage()">💽 Хранилище</button>
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 15:15 · кнопки в ряд с заголовком</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 17:00 · раздел «Хранилище»</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1279,6 +1280,17 @@
   </div>
 </div>
 
+<div class="overlay" id="storageOverlay" onclick="if(event.target===this)closeStorage()">
+  <div class="modal" style="max-width:560px;">
+    <h2>💽 Хранилище</h2>
+    <div class="sub">Сколько места занято и сколько осталось</div>
+    <div id="storageBody"></div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-ghost" onclick="openStorage()">Обновить</button>
+      <button type="button" class="btn btn-ghost" onclick="closeStorage()">Закрыть</button>
+    </div>
+  </div>
+</div>
 <!-- Check Modal (Проверка записей) -->
 <div class="overlay" id="tgOverlay" onclick="if(event.target===this)closeTgSettings()">
   <div class="modal" style="max-width:520px;border-top-color:#229ed9;">
@@ -1710,7 +1722,11 @@ async function save() {
 
 async function saveHistory() {
   const raw = JSON.stringify(history);
-  try { localStorage.setItem(HISTORY_KEY, raw); } catch (e) { console.error('history save failed', e); }
+  try { localStorage.setItem(HISTORY_KEY, raw); } catch (e) {
+    console.error('history save failed', e);
+    alert('⚠ НЕ УДАЛОСЬ СОХРАНИТЬ ИСТОРИЮ — память браузера заполнена.\n\nНе закрывайте и не обновляйте страницу! Внизу главного экрана в «История по дням» удалите старые дни, затем нажмите «Обновить» в Меню → 💽 Хранилище.');
+  }
+  try { const u = localUsage(); if (u.pct >= 80 && !window._storWarned) { window._storWarned = true; alert('Память программы заполнена на ' + u.pct + '%. Удалите старые дни из истории (Меню → 💽 Хранилище покажет подробно).'); } } catch (e) {}
   if (typeof window !== 'undefined' && window.storage && window.storage.set) {
     try { await window.storage.set(HISTORY_KEY, raw); } catch (e) {}
   }
@@ -4697,6 +4713,56 @@ function openCheckItem(i) {
   openSearchResult(i);
 }
 
+
+// ---------- хранилище: место в браузере и на сервере ----------
+const LOCAL_QUOTA = 5 * 1024 * 1024;     // Safari: ~5 МБ на сайт
+const SERVER_QUOTA = 500 * 1024 * 1024;  // Supabase Free: 500 МБ
+function strBytes(x) { for (let i = 0; i < x.length; i++) if (x.charCodeAt(i) > 255) return x.length * 2; return x.length; }
+function localUsage() {
+  let used = 0, hist = 0;
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i), v = localStorage.getItem(k) || '';
+    const b = strBytes(k) + strBytes(v); used += b;
+    if (k === HISTORY_KEY) hist = b;
+  }
+  return { used, hist, pct: Math.round(used / LOCAL_QUOTA * 100) };
+}
+function fmtBytes(b) {
+  if (b >= 1024 * 1024) return (b / 1024 / 1024).toFixed(b >= 100 * 1024 * 1024 ? 0 : 1).replace('.', ',') + ' МБ';
+  return Math.round(b / 1024) + ' КБ';
+}
+function storBar(used, total) {
+  const pct = Math.min(100, used / total * 100), col = pct >= 80 ? '#c62828' : pct >= 60 ? '#e0a800' : '#1a8a3a';
+  return '<div style="height:14px;background:#eeece6;border-radius:999px;overflow:hidden;margin:8px 0 6px;"><div style="height:100%;width:' + Math.max(pct, 1.5).toFixed(1) + '%;background:' + col + ';"></div></div>' +
+    '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;font-size:14px;"><span style="white-space:nowrap;">Занято: <b>' + fmtBytes(used) + '</b> (' + (pct < 1 ? pct.toFixed(1).replace('.', ',') : Math.round(pct)) + '%)</span><span style="white-space:nowrap;">Свободно: <b>' + fmtBytes(Math.max(0, total - used)) + '</b> из ' + fmtBytes(total) + '</span></div>';
+}
+function storageCard(title, inner) { return '<div style="border:1px solid #dcd8cd;border-radius:14px;padding:14px 16px;margin-bottom:12px;"><div style="font-weight:800;font-size:16px;">' + title + '</div>' + inner + '</div>'; }
+async function openStorage() {
+  closeMenu();
+  document.getElementById('storageOverlay').classList.add('open');
+  const body = document.getElementById('storageBody');
+  const u = localUsage(), days = (history || []).length;
+  const perDay = days ? u.hist / days : 0;
+  const left = perDay ? Math.floor((LOCAL_QUOTA * 0.95 - u.used) / perDay) : null;
+  let note = '<div class="st-note" style="margin-top:8px;">История: <b>' + days + '</b> дн. — ' + fmtBytes(u.hist) +
+    (days ? ' (≈ ' + fmtBytes(perDay) + ' на день)' : '') + '.' +
+    (left != null ? ' Места хватит ещё примерно на <b>' + Math.max(0, left) + '</b> дн.' : '') +
+    (u.pct >= 80 ? '<br><b style="color:#c62828;">Пора удалить старые дни: внизу главного экрана, «История по дням».</b>' : '') + '</div>';
+  const localHtml = storageCard('📱 Это устройство (браузер)', storBar(u.used, LOCAL_QUOTA) + note);
+  body.innerHTML = localHtml + storageCard('☁ Сервер (Supabase)', '<div class="st-note">Загрузка…</div>');
+  let srv;
+  if (!sync.client || !sync.user) srv = '<div class="st-note">Войдите в облако, чтобы видеть место на сервере.</div>';
+  else {
+    try {
+      const { data, error } = await sync.client.rpc('db_usage');
+      if (error) throw error;
+      srv = storBar(data.db, SERVER_QUOTA) + '<div class="st-note" style="margin-top:8px;">Из них ваши данные: ' + fmtBytes(data.kv) +
+        ', журнал изменений за 14 дней: ' + fmtBytes(data.log) + '. Остальное — служебные таблицы Supabase.</div>';
+    } catch (e) { srv = '<div class="st-note">Не удалось получить данные сервера: ' + esc(e.message || String(e)) + '</div>'; }
+  }
+  body.innerHTML = localHtml + storageCard('☁ Сервер (Supabase)', srv);
+}
+function closeStorage() { document.getElementById('storageOverlay').classList.remove('open'); }
 // ---------- статистика по категориям (Apple / Android / Ноутбук / Другое) ----------
 // слово в модели начинается с ключа; '=' — слово должно совпасть целиком
 const CATEGORIES = [
