@@ -953,7 +953,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 12:40 · кнопка сохранить у картинки</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 12:50 · картинка сегодня + вчера</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -5012,6 +5012,13 @@ function fitText(ctx, t, maxW) {
 
 function drawStatsImage() {
   const periods = ['shift'].map(statsPeriodData);
+  // правая колонка: вчера в это время (только количество по продавцам — сумм и категорий в отчётах нет)
+  const _now0 = new Date(), _yd = ydayCountsAt(toMin(hhmm(_now0)));
+  if (_yd) {
+    const rows = Object.keys(_yd.counts).filter(k => (_yd.counts[k] || 0) > 0).map(k => ({ code: k, n: _yd.counts[k], sum: null })).sort((a, b) => b.n - a.n);
+    periods.push({ yday: true, ok: !!_yd.time, title: 'Вчера', sub: _yd.time ? 'в ' + _yd.time + ' · ' + _yd.day.label : 'в это время отчёта нет',
+      total: rows.reduce((a, r) => a + r.n, 0), sum: null, rows: rows, cats: null });
+  }
   const F = '-apple-system, "Segoe UI", system-ui, sans-serif';
   const PAD = 28, GAP = 18, COLW = 640, ROWH = 66, HEAD = 78, COLHEAD = 132, FOOT = 0;
   const maxRows = Math.max(1, ...periods.map(p => p.rows.length));
@@ -5056,16 +5063,11 @@ function drawStatsImage() {
     rrect(ctx, x, y, COLW, 6, 3); ctx.fill();
     ctx.fillStyle = '#16181d'; ctx.font = '800 22px ' + F; ctx.fillText(p.title, x + 18, y + 38);
     ctx.fillStyle = '#6b6a63'; ctx.font = '600 13px ' + F;
-    ctx.fillText(p.sub + (ci > 0 ? ' · смен: ' + p.shifts : ''), x + 18, y + 58);
-    if (yd) {   // вчера в это время
-      ctx.textAlign = 'right'; ctx.font = '700 13px ' + F; ctx.fillStyle = ydOk ? '#8a5a00' : '#9a978e';
-      ctx.fillText(ydOk ? 'Вчера (' + yd.day.label + ') в ' + yd.time : 'Вчера в это время отчёта нет', x + COLW - 18, y + 38);
-      ctx.textAlign = 'left';
-    }
+    ctx.fillText(p.sub + (ci > 0 && !p.yday ? ' · смен: ' + p.shifts : ''), x + 18, y + 58);
+
     // KPI
     const kw = (COLW - 18 * 2 - 10) / 2;
-    const ydTotal = ydOk ? Object.keys(yd.counts).reduce((a, k) => a + (yd.counts[k] || 0), 0) : null;
-    [['ВСЕГО ПРОДАЖ', p.total + ' шт' + (ydOk ? '  ·  вчера ' + ydTotal : '')], ['СУММА', fmt(p.sum) + '$']].forEach((k, ki) => {
+    [['ВСЕГО ПРОДАЖ', p.yday && !p.ok ? '—' : p.total + ' шт'], ['СУММА', p.sum == null ? 'нет данных' : fmt(p.sum) + '$']].forEach((k, ki) => {
       const kx = x + 18 + ki * (kw + 10), ky = y + 70;
       ctx.fillStyle = '#f7f8fa'; rrect(ctx, kx, ky, kw, 50, 9); ctx.fill();
       ctx.strokeStyle = '#e1ddd2'; ctx.stroke();
@@ -5078,8 +5080,10 @@ function drawStatsImage() {
       ctx.fillStyle = '#ffffff'; rrect(ctx, x, cy, COLW, CATH, 14); ctx.fill();
       ctx.strokeStyle = '#d6d1c3'; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = '#16181d'; ctx.font = '800 17px ' + F; ctx.fillText('📦 Категории', x + 18, cy + 32);
-      const ctot = p.cats.reduce((a, r) => a + r.n, 0) || 1, cmax = (p.cats.length && p.cats[0].n) || 1;
-      if (!p.cats.some(r => r.n)) {
+      const ctot = p.cats ? (p.cats.reduce((a, r) => a + r.n, 0) || 1) : 1, cmax = (p.cats && p.cats.length && p.cats[0].n) || 1;
+      if (!p.cats) {
+        ctx.fillStyle = '#9a978e'; ctx.font = '600 15px ' + F; ctx.fillText('Нет данных о категориях', x + 18, cy + 70);
+      } else if (!p.cats.some(r => r.n)) {
         ctx.fillStyle = '#6b6a63'; ctx.font = '600 14px ' + F; ctx.fillText('Пока нет продаж', x + 18, cy + 70);
       } else p.cats.forEach((r, i) => {
         const ry = cy + 52 + i * 40, bw = COLW - 250;
@@ -5095,7 +5099,7 @@ function drawStatsImage() {
     // строки рейтинга
     if (!p.rows.length) {
       ctx.fillStyle = '#6b6a63'; ctx.font = '600 15px ' + F;
-      ctx.fillText('Пока нет продаж', x + 18, y + COLHEAD + 30);
+      ctx.fillText(p.yday ? (p.ok ? 'Продаж не было' : 'Вчера в это время отчёта нет') : 'Пока нет продаж', x + 18, y + COLHEAD + 30);
       return;
     }
     const max = p.rows[0].n;
@@ -5117,22 +5121,21 @@ function drawStatsImage() {
       ctx.fillStyle = '#16181d'; ctx.font = '700 16px ' + F;
       ctx.fillText(fitText(ctx, nm, rw - 170), rx + 50, ry + 23);
       // полоса
-      const bx = rx + 50, bw = rw - 50 - (ydOk ? 210 : 118), by = ry + 34;
+      const showArrow = ydOk && !p.yday;
+      const bx = rx + 50, bw = rw - 50 - (showArrow ? 160 : 118), by = ry + 34;
       ctx.fillStyle = '#eef0f3'; rrect(ctx, bx, by, bw, 9, 4.5); ctx.fill();
       ctx.fillStyle = m ? m[0] : '#1f6feb'; rrect(ctx, bx, by, Math.max(9, bw * r.n / max), 9, 4.5); ctx.fill();
       // цифры
       ctx.textAlign = 'right';
       ctx.fillStyle = '#16181d'; ctx.font = '800 19px ' + F; ctx.fillText(r.n + ' шт', rx + rw - 12, ry + 25);
-      if (ydOk) {   // вчера в это время + стрелка
+      if (showArrow) {   // больше / меньше / столько же, как вчера в это время
         const yv = yd.counts[r.code] != null ? yd.counts[r.code] : 0;
         const up = r.n > yv, dn = r.n < yv;
-        ctx.font = '800 15px ' + F; ctx.fillStyle = up ? '#1a8a3a' : (dn ? '#c0392b' : '#8a877e');
-        ctx.fillText((up ? '▲' : (dn ? '▼' : '●')), rx + rw - 96, ry + 25);
-        ctx.fillStyle = '#8a5a00'; ctx.font = '700 12px ' + F;
-        ctx.fillText('вчера ' + yv, rx + rw - 96, ry + 44);
+        ctx.font = '800 16px ' + F; ctx.fillStyle = up ? '#1a8a3a' : (dn ? '#c0392b' : '#8a877e');
+        ctx.fillText((up ? '▲' : (dn ? '▼' : '●')), rx + rw - 96, ry + 26);
       }
       ctx.fillStyle = '#6b6a63'; ctx.font = '600 11.5px ' + F;
-      ctx.fillText((p.total ? Math.round(r.n / p.total * 100) : 0) + '% · ' + fmt(r.sum) + '$', rx + rw - 12, ry + 44);
+      ctx.fillText((p.total ? Math.round(r.n / p.total * 100) : 0) + '%' + (r.sum == null ? '' : ' · ' + fmt(r.sum) + '$'), rx + rw - 12, ry + 44);
       ctx.textAlign = 'left';
     });
   });
