@@ -953,7 +953,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 12:45 · картинка со вчера</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 12:40 · кнопка сохранить у картинки</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1322,6 +1322,7 @@
     <div class="modal-actions" style="margin-top:12px;">
       <button type="button" class="btn btn-ghost" onclick="closeStatsImage()">Закрыть</button>
       <button type="button" class="btn btn-ghost" onclick="downloadStatsImage()">⬇ Скачать</button>
+      <button type="button" class="btn btn-ghost" id="statsImgSaveBtn" onclick="saveReportFromImage(this)">💾 Сохранить отчёт</button>
       <button type="button" class="btn btn-ghost" id="statsImgTgBtn" onclick="tgSendStatsImage()">📤 В Telegram ещё раз</button>
       <button type="button" class="btn btn-cash" onclick="copyStatsImage()">📋 Скопировать ещё раз</button>
     </div>
@@ -5169,12 +5170,17 @@ function downloadStatsImage() {
 
 function makeStatsImage() {
   _statsCanvas = drawStatsImage();
-  try { saveHourlyReport(); } catch (e) { console.error('auto report', e); }   // картинка = сохранённый отчёт на это время
   document.getElementById('statsImg').src = _statsCanvas.toDataURL('image/png');
   statsImgStatus('', true);
   document.getElementById('statsImgOverlay').classList.add('open');
   copyStatsImage();
   tgSendStatsImage();   // и сразу в Telegram-группу, если она выбрана
+}
+async function saveReportFromImage(btn) {
+  btn.disabled = true;
+  try { await saveHourlyReport(); btn.textContent = 'Сохранено ✓ ' + hhmm(new Date()); btn.classList.add('done'); }
+  catch (e) { alert('Не сохранилось: ' + e.message); }
+  setTimeout(() => { btn.textContent = '💾 Сохранить отчёт'; btn.classList.remove('done'); btn.disabled = false; }, 2000);
 }
 async function tgSendStatsImage() {
   const st = document.getElementById('statsImgTg');
