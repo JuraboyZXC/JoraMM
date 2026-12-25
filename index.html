@@ -953,7 +953,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 23.12.2026, 14:20 · итоги без суммы</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 11:35 · сверка минус расходы продавцов</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -3144,8 +3144,9 @@ function openModal(type) {
   document.getElementById('fSeller').value = '';
   document.getElementById('fUrgent').checked = false;
   document.getElementById('sellerField').style.display = (type === 'rashod') ? 'block' : 'none';
-  document.getElementById('costField').style.display = (type === 'rashod') ? 'block' : 'none';
-  document.getElementById('expenseField').style.display = (type === 'rashod') ? 'block' : 'none';
+  // «Расход на товар» и «Своя цена» больше не показываем (старые значения в записях сохраняются)
+  document.getElementById('costField').style.display = 'none';
+  document.getElementById('expenseField').style.display = 'none';
   document.getElementById('formErr').textContent = '';
   document.getElementById('overlay').classList.add('open');
   setTimeout(() => document.getElementById('fModel').focus(), 50);
@@ -3181,8 +3182,9 @@ function openEdit(type, index) {
   document.getElementById('fSeller').value = entry.seller || '';
   document.getElementById('fUrgent').checked = !!entry.urgent;
   document.getElementById('sellerField').style.display = (type === 'rashod') ? 'block' : 'none';
-  document.getElementById('costField').style.display = (type === 'rashod') ? 'block' : 'none';
-  document.getElementById('expenseField').style.display = (type === 'rashod') ? 'block' : 'none';
+  // «Расход на товар» и «Своя цена» больше не показываем (старые значения в записях сохраняются)
+  document.getElementById('costField').style.display = 'none';
+  document.getElementById('expenseField').style.display = 'none';
   document.getElementById('formErr').textContent = '';
   document.getElementById('overlay').classList.add('open');
   setTimeout(() => document.getElementById('fModel').focus(), 50);
@@ -4358,9 +4360,10 @@ function cashExpected(scope) {
   }
   let r = 0, p = 0, c = 0;
   STORE_NAMES.forEach(n => { if (!data[n]) return; const st = storeStats(n); r += st.sumR; p += st.sumP; c += st.credit; });
-  const ex = expCfg.inCash ? expTotal(expenses) : 0;
-  return { sum: r + ex - p + c,
-    sub: 'Расход ' + fmt(r) + '$' + (ex ? ' + расходы продавцов ' + fmt(ex) + '$' : '') + ' − Приход ' + fmt(p) + '$' + (c ? ' + кредит ' + fmt(c) + '$' : '') };
+  // расходы продавцов (Bonus / Service / Moxitto) выданы из кассы — в сверке вычитаем их всегда
+  const ex = expTotal(expenses);
+  return { sum: r - p + c - ex,
+    sub: 'Расход ' + fmt(r) + '$ − Приход ' + fmt(p) + '$' + (c ? ' + кредит ' + fmt(c) + '$' : '') + (ex ? ' − расходы продавцов ' + fmt(ex) + '$' : '') };
 }
 
 function cashTotals() {
