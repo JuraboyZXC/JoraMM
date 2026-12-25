@@ -953,7 +953,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 11:35 · сверка минус расходы продавцов</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 12:45 · картинка со вчера</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -2713,6 +2713,41 @@ function findYesterdaySnap(nowMin) {
     if (best.counts && best.total == null) best.total = Object.keys(best.counts).reduce((a, k) => a + best.counts[k], 0);
   }
   return { day: day, snap: best };
+}
+// «вчера в это время» для всех продавцов (и общих, и «отдельно»): ближайший срез ±YDAY_WINDOW мин
+function ydayCountsAt(nowMin) {
+  if (!history.length) return null;
+  const day = history[history.length - 1];
+  const byTime = {};   // время → { буква: кол-во }
+  const put = (t, code, n) => { if (!t || code == null || n == null) return; (byTime[t] = byTime[t] || {})[code] = n; };
+  (day.reports || []).forEach(r => {
+    const c = r.counts || countsFromText(r.sellers) || {};
+    Object.keys(c).forEach(k => put(r.time, k, c[k]));
+    (r.sep || []).forEach(x => put(r.time, x.code, x.n));
+  });
+  (day.snaps || []).forEach(sn => Object.keys(sn.counts || {}).forEach(k => put(sn.time, k, sn.counts[k])));
+  Object.keys(day.snapsSep || {}).forEach(code => (day.snapsSep[code] || []).forEach(x => put(x.time, code, x.n)));
+  let best = null, bestD = Infinity;
+  Object.keys(byTime).forEach(t => {
+    const m = toMin(t); if (m == null) return;
+    const d = Math.abs(m - nowMin);
+    if (d <= YDAY_WINDOW && d < bestD) { best = t; bestD = d; }
+  });
+  if (!best) return { day: day, time: null, counts: {} };
+  // у кого в этом срезе нет цифры — берём его ближайший срез в том же окне
+  const counts = Object.assign({}, byTime[best]);
+  const codes = new Set(); Object.values(byTime).forEach(o => Object.keys(o).forEach(k => codes.add(k)));
+  codes.forEach(code => {
+    if (counts[code] != null) return;
+    let bd = Infinity;
+    Object.keys(byTime).forEach(t => {
+      if (byTime[t][code] == null) return;
+      const m = toMin(t); if (m == null) return;
+      const d = Math.abs(m - nowMin);
+      if (d <= YDAY_WINDOW && d < bd) { counts[code] = byTime[t][code]; bd = d; }
+    });
+  });
+  return { day: day, time: best, counts: counts };
 }
 function arrow(now, before) { return now > before ? ' ⬆️' : (now < before ? ' ⬇️' : ' ⭕️'); }
 
@@ -5001,6 +5036,8 @@ function drawStatsImage() {
   const ttl = 'Рейтинг продавцов';
   ctx.fillText(ttl, PAD + logoW + 30, 48);
   const now = new Date();
+  const yd = ydayCountsAt(toMin(hhmm(now)));
+  const ydOk = !!(yd && yd.time);
   ctx.fillStyle = '#6b6a63'; ctx.font = '600 15px ' + F; ctx.textAlign = 'right';
   ctx.fillText(dayLabel(now) + ', ' + hhmm(now), W - PAD, 48);
   ctx.textAlign = 'left';
@@ -5019,9 +5056,15 @@ function drawStatsImage() {
     ctx.fillStyle = '#16181d'; ctx.font = '800 22px ' + F; ctx.fillText(p.title, x + 18, y + 38);
     ctx.fillStyle = '#6b6a63'; ctx.font = '600 13px ' + F;
     ctx.fillText(p.sub + (ci > 0 ? ' · смен: ' + p.shifts : ''), x + 18, y + 58);
+    if (yd) {   // вчера в это время
+      ctx.textAlign = 'right'; ctx.font = '700 13px ' + F; ctx.fillStyle = ydOk ? '#8a5a00' : '#9a978e';
+      ctx.fillText(ydOk ? 'Вчера (' + yd.day.label + ') в ' + yd.time : 'Вчера в это время отчёта нет', x + COLW - 18, y + 38);
+      ctx.textAlign = 'left';
+    }
     // KPI
     const kw = (COLW - 18 * 2 - 10) / 2;
-    [['ВСЕГО ПРОДАЖ', p.total + ' шт'], ['СУММА', fmt(p.sum) + '$']].forEach((k, ki) => {
+    const ydTotal = ydOk ? Object.keys(yd.counts).reduce((a, k) => a + (yd.counts[k] || 0), 0) : null;
+    [['ВСЕГО ПРОДАЖ', p.total + ' шт' + (ydOk ? '  ·  вчера ' + ydTotal : '')], ['СУММА', fmt(p.sum) + '$']].forEach((k, ki) => {
       const kx = x + 18 + ki * (kw + 10), ky = y + 70;
       ctx.fillStyle = '#f7f8fa'; rrect(ctx, kx, ky, kw, 50, 9); ctx.fill();
       ctx.strokeStyle = '#e1ddd2'; ctx.stroke();
@@ -5073,12 +5116,20 @@ function drawStatsImage() {
       ctx.fillStyle = '#16181d'; ctx.font = '700 16px ' + F;
       ctx.fillText(fitText(ctx, nm, rw - 170), rx + 50, ry + 23);
       // полоса
-      const bx = rx + 50, bw = rw - 50 - 118, by = ry + 34;
+      const bx = rx + 50, bw = rw - 50 - (ydOk ? 210 : 118), by = ry + 34;
       ctx.fillStyle = '#eef0f3'; rrect(ctx, bx, by, bw, 9, 4.5); ctx.fill();
       ctx.fillStyle = m ? m[0] : '#1f6feb'; rrect(ctx, bx, by, Math.max(9, bw * r.n / max), 9, 4.5); ctx.fill();
       // цифры
       ctx.textAlign = 'right';
       ctx.fillStyle = '#16181d'; ctx.font = '800 19px ' + F; ctx.fillText(r.n + ' шт', rx + rw - 12, ry + 25);
+      if (ydOk) {   // вчера в это время + стрелка
+        const yv = yd.counts[r.code] != null ? yd.counts[r.code] : 0;
+        const up = r.n > yv, dn = r.n < yv;
+        ctx.font = '800 15px ' + F; ctx.fillStyle = up ? '#1a8a3a' : (dn ? '#c0392b' : '#8a877e');
+        ctx.fillText((up ? '▲' : (dn ? '▼' : '●')), rx + rw - 96, ry + 25);
+        ctx.fillStyle = '#8a5a00'; ctx.font = '700 12px ' + F;
+        ctx.fillText('вчера ' + yv, rx + rw - 96, ry + 44);
+      }
       ctx.fillStyle = '#6b6a63'; ctx.font = '600 11.5px ' + F;
       ctx.fillText((p.total ? Math.round(r.n / p.total * 100) : 0) + '% · ' + fmt(r.sum) + '$', rx + rw - 12, ry + 44);
       ctx.textAlign = 'left';
@@ -5118,6 +5169,7 @@ function downloadStatsImage() {
 
 function makeStatsImage() {
   _statsCanvas = drawStatsImage();
+  try { saveHourlyReport(); } catch (e) { console.error('auto report', e); }   // картинка = сохранённый отчёт на это время
   document.getElementById('statsImg').src = _statsCanvas.toDataURL('image/png');
   statsImgStatus('', true);
   document.getElementById('statsImgOverlay').classList.add('open');
