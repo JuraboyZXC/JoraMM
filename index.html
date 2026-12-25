@@ -957,7 +957,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 15:10 · сохранить в статистике</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 15:15 · кнопки в ряд с заголовком</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1337,16 +1337,14 @@
 <!-- Stats Modal (Статистика продавцов) -->
 <div class="overlay" id="statsOverlay" onclick="if(event.target===this)closeStats()">
   <div class="modal">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-      <div>
-        <h2>📈 Статистика</h2>
-        <div class="sub" id="statsSub">Рейтинг по количеству продаж</div>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-        <button type="button" class="copy-btn" id="statsSaveBtn" style="padding:9px 16px;font-size:14px;" onclick="saveReportFromImage(this)">💾 Сохранить отчёт</button>
-        <button type="button" class="copy-btn" style="background:#1a8a3a;border-color:#1a8a3a;padding:9px 16px;font-size:14px;" onclick="makeStatsImage()">📸 Отчёт картинкой</button>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <h2 style="margin:0;">📈 Статистика</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;">
+        <button type="button" class="copy-btn" id="statsSaveBtn" style="padding:8px 14px;font-size:14px;" onclick="saveReportFromImage(this)">💾 Сохранить отчёт</button>
+        <button type="button" class="copy-btn" style="background:#1a8a3a;border-color:#1a8a3a;padding:8px 14px;font-size:14px;" onclick="makeStatsImage()">📸 Отчёт картинкой</button>
       </div>
     </div>
+    <div class="sub" id="statsSub" style="margin:6px 0 16px;">Рейтинг по количеству продаж</div>
     <div class="mgr-tabs">
       <button type="button" class="mgr-tab" id="stTab_shift" onclick="switchStatsTab('shift')">⏱ Смена</button>
       <button type="button" class="mgr-tab" id="stTab_cat" onclick="switchStatsTab('cat')">📦 Категории</button>
