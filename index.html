@@ -604,6 +604,9 @@
   .hist-store-block tr.urgent td { background: #fbd5d5 !important; }
   .hist-store-block tr.urgent td.num { box-shadow: inset 6px 0 0 #d11a1a; color: #b00020; font-weight: 800; }
   .btn-ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .entry-hint { font-size: 13px; color: #77746b; margin-top: 4px; min-height: 0; }
+  .entry-hint:empty { display: none; }
+  .entry-hint.warn { color: #b00020; font-weight: 700; }
   .err { color: #b00020; font-size: 13px; min-height: 18px; margin-bottom: 4px; }
   .btn-delete {
     width: 100%; margin-top: 10px; padding: 10px; border: 1px solid #d9b3b3;
@@ -964,7 +967,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 11:30 · напоминание об отчёте, восстановление отчётов</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 11:40 · подсказка цены, сигнал повтора IMEI</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1457,11 +1460,13 @@
     </div>
     <div class="field">
       <label>Модель</label>
-      <input id="fModel" type="text" autocomplete="off">
+      <input id="fModel" type="text" autocomplete="off" oninput="updateEntryHints()">
+      <div class="entry-hint" id="dupHint"></div>
     </div>
     <div class="field">
       <label>Цена ($)</label>
-      <input id="fPrice" type="number" min="0" step="any">
+      <input id="fPrice" type="number" min="0" step="any" oninput="updateEntryHints()">
+      <div class="entry-hint" id="priceHint"></div>
     </div>
     <div class="field" id="expenseField">
       <label>Расход на товар ($) — вычтется из цены</label>
@@ -3201,6 +3206,7 @@ function renderStore() {
 }
 
 function openModal(type) {
+  setTimeout(updateEntryHints, 0);
   modalType = type;
   editIndex = null;
   const modal = document.getElementById('modal');
@@ -3235,6 +3241,7 @@ function openModal(type) {
 }
 
 function openEdit(type, index) {
+  setTimeout(updateEntryHints, 0);
   modalType = type;
   editIndex = index;
   const store = activeStore;
@@ -3317,12 +3324,9 @@ async function saveEntry() {
   if (modalType === 'rashod' && seller) entry.seller = seller;
   if (document.getElementById('fUrgent').checked) entry.urgent = true;
 
-  if (modalType === 'rashod') {
-    const editing = editIndex !== null ? data[activeStore].sheets[data[activeStore].current].rashod[editIndex] : null;
-    const dup = findDuplicateImei(model, editing);
-    if (dup && !confirm('Похоже, этот телефон уже записан:\n\n' + dup.model + '\n' + dup.where +
-        '\n\nВсё равно сохранить?')) return;
-  }
+  // сигналы (запись всё равно сохраняется): повтор IMEI и необычная цена
+  const signals = entrySignals(model, price);
+  if (signals.length) setTimeout(() => showWarnToast(signals.join('\n')), 50);
 
   if (editIndex !== null) {
     // редактирование существующей записи в текущем магазине/листе
@@ -4872,6 +4876,61 @@ async function saveRestore() {
   showToast('📥 Сохранено отчётов: ' + fresh.length);
   updateRepReminder();
   parseRestore();
+}
+
+// ---------- подсказка обычной цены и сигнал о повторе IMEI (запись всё равно сохраняется) ----------
+function priceKey(model) {
+  let m = String(model || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\brava\b/g, ' ');
+  m = m.split(/\s+/).filter(t => t && !(t.length === 4 && /\d/.test(t) && !/gb$/.test(t))).join('');
+  return m.length >= 3 ? m : '';
+}
+function priceStats(model, kind, exclude) {
+  const key = priceKey(model);
+  if (!key) return null;
+  const arr = [];
+  forEachEntry((e, info) => {
+    if (arr.length >= 40 || info.kind !== kind || e === exclude || e.price == null || !e.model) return;
+    if (priceKey(e.model) === key) arr.push(+e.price);
+  });
+  if (arr.length < 2) return null;
+  return { min: Math.min.apply(null, arr), max: Math.max.apply(null, arr), n: arr.length };
+}
+function editingEntry() {
+  if (editIndex === null) return null;
+  try { return data[activeStore].sheets[data[activeStore].current][modalType][editIndex]; } catch (e) { return null; }
+}
+function priceOff(price, st) { return st && price != null && price > 0 && (price < st.min * 0.7 || price > st.max * 1.4); }
+function entrySignals(model, price) {
+  const out = [], ed = editingEntry();
+  if (modalType === 'rashod') {
+    const dup = findDuplicateImei(model, ed);
+    if (dup) out.push('⚠ Этот телефон уже записан: ' + dup.model + ' (' + dup.where + ')');
+  }
+  const st = priceStats(model, modalType === 'rashod' ? 'r' : 'p', ed);
+  if (priceOff(price, st)) out.push('⚠ Цена ' + fmt(price) + '$ сильно отличается от обычной (' + fmt(st.min) + '–' + fmt(st.max) + '$) — проверьте');
+  return out;
+}
+function updateEntryHints() {
+  const ph = document.getElementById('priceHint'), dh = document.getElementById('dupHint');
+  if (!ph || !dh) return;
+  const model = document.getElementById('fModel').value.trim();
+  const pr = document.getElementById('fPrice').value.trim();
+  const price = pr === '' ? null : parseFloat(pr), ed = editingEntry();
+  const st = model ? priceStats(model, modalType === 'rashod' ? 'r' : 'p', ed) : null;
+  if (!st) { ph.textContent = ''; ph.className = 'entry-hint'; }
+  else if (priceOff(price, st)) { ph.textContent = '⚠ Обычно ' + fmt(st.min) + (st.min !== st.max ? '–' + fmt(st.max) : '') + '$ — проверьте цену (сохранить можно)'; ph.className = 'entry-hint warn'; }
+  else { ph.textContent = 'Обычно ' + fmt(st.min) + (st.min !== st.max ? '–' + fmt(st.max) : '') + '$ (по ' + st.n + ' записям)'; ph.className = 'entry-hint'; }
+  const dup = (modalType === 'rashod' && model) ? findDuplicateImei(model, ed) : null;
+  dh.textContent = dup ? '⚠ Уже записан: ' + dup.where + ' (сохранить можно)' : '';
+  dh.className = 'entry-hint' + (dup ? ' warn' : '');
+}
+function showWarnToast(text) {
+  const d = document.createElement('div');
+  d.textContent = text;
+  d.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:92vw;white-space:pre-line;background:#b00020;color:#fff;padding:12px 16px;border-radius:10px;font:600 14px -apple-system,sans-serif;z-index:99999;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer';
+  d.onclick = () => d.remove();
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 8000);
 }
 // ---------- хранилище: место в браузере и на сервере ----------
 const LOCAL_QUOTA = 5 * 1024 * 1024;     // Safari: ~5 МБ на сайт
