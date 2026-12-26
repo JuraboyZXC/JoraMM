@@ -1958,6 +1958,7 @@ html.rd .rdi-clock { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.or
 html.rd .rdi-box { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z'/%3E%3Cpath d='M3.5 7.5 12 12l8.5-4.5M12 12v9'/%3E%3C/svg%3E"); }
 html.rd .rdi-search { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.4-4.4'/%3E%3C/svg%3E"); }
 html.rd .rdi-lock { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='10' rx='2.5'/%3E%3Cpath d='M8 10.5V8a4 4 0 0 1 8 0v2.5'/%3E%3C/svg%3E"); }
+html.rd .rdi-snow { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5M9.5 4 12 6.5 14.5 4M9.5 20l2.5-2.5 2.5 2.5'/%3E%3C/svg%3E"); }
 html.rd .rdi-list { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E"); }
 
 /* ---------- поиск: текущая смена заметнее, расход/приход цветом ---------- */
@@ -2025,7 +2026,7 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 15:25 · без двойных отчётов</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 19:05 · режим «Снег»</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -2414,6 +2415,13 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
         <button type="button" class="calc-mode rdi rdi-moon" data-t="dark" onclick="setTheme('dark')">Тёмная</button>
       </div>
       <div class="st-note" style="margin-top:6px;">«Авто» — как на Mac / iPhone: темнеет, когда система переходит в тёмный режим.</div>
+    </div>
+    <div class="field"><label>Снег</label>
+      <div class="calc-modes" id="snowModes">
+        <button type="button" class="calc-mode" data-s="off" onclick="setSnow('off')">Выключен</button>
+        <button type="button" class="calc-mode rdi rdi-snow" data-s="on" onclick="setSnow('on')">Идёт снег</button>
+      </div>
+      <div class="st-note" style="margin-top:6px;">Снежинки падают по экрану и собираются сугробами на синей карточке смены.</div>
     </div>
     <div class="modal-actions" style="margin-top:14px;">
       <button type="button" class="btn btn-ghost" onclick="closeSettings()">Закрыть</button>
@@ -6308,8 +6316,106 @@ function closeCalc() { document.getElementById('calcOverlay').classList.remove('
 // ---------- настройки: тема ----------
 function themeValue() { try { return localStorage.getItem('makon_theme_v1') || 'auto'; } catch (e) { return 'auto'; } }
 function renderThemeModes() { document.querySelectorAll('#themeModes .calc-mode').forEach(b => b.classList.toggle('active', b.dataset.t === themeValue())); }
+// ---------- режим «Снег» ----------
+function snowOn() { try { return localStorage.getItem('makon_snow_v1') === 'on'; } catch (e) { return false; } }
+function renderSnowModes() { const v = snowOn() ? 'on' : 'off'; document.querySelectorAll('#snowModes .calc-mode').forEach(b => b.classList.toggle('active', b.dataset.s === v)); }
+function setSnow(v) { try { localStorage.setItem('makon_snow_v1', v); } catch (e) {} renderSnowModes(); if (v === 'on') Snow.start(); else Snow.stop(); }
+const Snow = (function () {
+  let cv = null, ctx = null, raf = 0, flakes = [], W = 0, H = 0, dpr = 1, last = 0, ledgeT = 0;
+  const BIN = 3, MAXH = 18;
+  // места, где собирается снег: верх карточки «Итог» и линия над «Продажи»
+  const LEDGES = [{ sel: '#homeView .totals .total-card.d', pile: null }, { sel: '#homeView .totals .sellers-bar', pile: null }];
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function flake(top) {
+    const r = Math.random() * 2.2 + 1;
+    return { x: Math.random() * W, y: top ? Math.random() * H : -6, r: r, vy: 0.35 + r * 0.32, ph: Math.random() * 6.28, sw: 0.3 + Math.random() * 0.6 };
+  }
+  function ledges() {
+    LEDGES.forEach(L => {
+      const el = document.querySelector(L.sel);
+      const r = el && el.offsetParent ? el.getBoundingClientRect() : null;
+      L.rect = r && r.width > 20 ? r : null;
+      if (L.rect) {
+        const n = Math.ceil(L.rect.width / BIN);
+        if (!L.pile || L.pile.length !== n) L.pile = new Float32Array(n);
+      }
+    });
+  }
+  function deposit(L, x, amt) {
+    const p = L.pile, i = Math.floor((x - L.rect.left) / BIN);
+    if (i < 1 || i >= p.length - 1) return;
+    // сугроб растёт плавно и расползается в стороны
+    p[i] = Math.min(MAXH, p[i] + amt);
+    for (let k = 1; k <= 3; k++) {
+      const a = amt * (0.55 / k);
+      if (i - k >= 0) p[i - k] = Math.min(MAXH, p[i - k] + a);
+      if (i + k < p.length) p[i + k] = Math.min(MAXH, p[i + k] + a);
+    }
+  }
+  function drawPile(L) {
+    const p = L.pile, r = L.rect, base = r.top + (L.sel.indexOf('total-card') >= 0 ? 1 : 0);
+    let any = false; for (let i = 0; i < p.length; i++) if (p[i] > 0.3) { any = true; break; }
+    if (!any) return;
+    ctx.beginPath(); ctx.moveTo(r.left, base);
+    for (let i = 0; i < p.length; i++) {
+      // края сугроба сужаются
+      const edge = Math.min(1, i / 6, (p.length - 1 - i) / 6);
+      ctx.lineTo(r.left + i * BIN + BIN / 2, base - p[i] * edge);
+    }
+    ctx.lineTo(r.left + r.width, base); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.shadowColor = 'rgba(30,60,120,0.35)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
+    ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  }
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(3, (t - (last || t)) / 16.7); last = t;
+    if (t - ledgeT > 250) { ledges(); ledgeT = t; }
+    ctx.clearRect(0, 0, W, H);
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    ctx.fillStyle = dark ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.95)';
+    ctx.shadowColor = dark ? 'transparent' : 'rgba(40,70,130,0.45)'; ctx.shadowBlur = dark ? 0 : 3;
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      f.ph += 0.02 * dt; f.y += f.vy * dt; f.x += Math.sin(f.ph) * f.sw * dt;
+      let landed = false;
+      for (const L of LEDGES) {
+        if (!L.rect) continue;
+        const rr = L.rect;
+        if (f.x > rr.left && f.x < rr.right) {
+          const i2 = Math.floor((f.x - rr.left) / BIN), top = rr.top - (L.pile[i2] || 0);
+          if (f.y >= top - 1 && f.y <= top + f.vy * dt + 2) { deposit(L, f.x, f.r * 0.6); landed = true; break; }
+        }
+      }
+      if (landed || f.y > H + 6) { flakes[i] = flake(false); continue; }
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    // очень медленно тает, чтобы сугроб не рос бесконечно
+    LEDGES.forEach(L => { if (!L.rect) return; for (let i = 0; i < L.pile.length; i++) if (L.pile[i] > 0) L.pile[i] = Math.max(0, L.pile[i] - 0.0016 * dt); drawPile(L); });
+  }
+  function start() {
+    if (cv) return;
+    cv = document.createElement('canvas'); cv.id = 'snowCanvas';
+    cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:45;';
+    document.body.appendChild(cv); ctx = cv.getContext('2d'); resize();
+    const n = Math.round(Math.min(160, Math.max(50, W * H / 9000)));
+    flakes = []; for (let i = 0; i < n; i++) flakes.push(flake(true));
+    ledges(); window.addEventListener('resize', resize); last = 0; raf = requestAnimationFrame(frame);
+  }
+  function stop() {
+    if (!cv) return;
+    cancelAnimationFrame(raf); window.removeEventListener('resize', resize); cv.remove(); cv = null; ctx = null; flakes = [];
+    LEDGES.forEach(L => { L.pile = null; });
+  }
+  document.addEventListener('visibilitychange', () => { if (!cv) return; if (document.hidden) { cancelAnimationFrame(raf); } else { last = 0; raf = requestAnimationFrame(frame); } });
+  return { start: start, stop: stop };
+})();
+if (snowOn()) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => Snow.start()); else Snow.start(); }
 function setTheme(t) { try { localStorage.setItem('makon_theme_v1', t); } catch (e) {} if (window.applyTheme) applyTheme(); renderThemeModes(); }
-function openSettings() { closeMenu(); renderThemeModes(); document.getElementById('settingsOverlay').classList.add('open'); }
+function openSettings() { closeMenu(); renderThemeModes(); renderSnowModes(); document.getElementById('settingsOverlay').classList.add('open'); }
 function closeSettings() { document.getElementById('settingsOverlay').classList.remove('open'); }
 // ---------- хранилище: место в браузере и на сервере ----------
 const LOCAL_QUOTA = 5 * 1024 * 1024;     // Safari: ~5 МБ на сайт
