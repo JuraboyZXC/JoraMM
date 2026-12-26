@@ -40,7 +40,8 @@
   }
   .wrap { max-width: 920px; margin: 0 auto; }
   /* двухколоночная раскладка главной с черновиком */
-  body:has(#homeView:not(.hidden)) .wrap { max-width: 1320px; }
+  body:has(#homeView:not(.hidden)) .wrap { max-width: 1160px; }
+  @media (min-width: 900px) { body { padding-left: 40px; padding-right: 40px; } }
   .home-layout { display: flex; gap: 22px; align-items: flex-start; }
   .home-main { flex: 1; min-width: 0; }
   .draft-panel {
@@ -971,7 +972,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 13:00 · без черновика, калькулятор в меню, магазины по два</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 13:05 · главная уже, отступы по краям</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
