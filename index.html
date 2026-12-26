@@ -968,7 +968,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 12:30 · PDF: длинные серийные номера</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 12:45 · модели из PDF видны в истории</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1125,6 +1125,7 @@
     </div>
     <div class="channels-bar" id="histChannelsBar" style="margin-top:14px;"></div>
     <div class="recv-bar" id="histRecvBar"></div>
+    <div id="histPosBar"></div>
     <div class="rating-section-title" style="margin-top:20px;">Итог по продавцам
       <button class="copy-btn" id="histCopyBtn" onclick="copyHistSellers()">Копировать</button>
     </div>
@@ -3070,6 +3071,8 @@ function openHistoryDay(index) {
   if (hcb) hcb.innerHTML = channelsHtml(day.stores, storeKeysOf(day.stores));
   const hrb = document.getElementById('histRecvBar');
   if (hrb) hrb.innerHTML = recvBarHtml(recvCollect(day.stores, storeKeysOf(day.stores)), 'hist');
+  const hpb = document.getElementById('histPosBar');
+  if (hpb) hpb.innerHTML = posBarHtml(day.stores, day.posModels);
 
   // итог по продавцам за этот закрытый день
   const sel = sellersSummaryFrom(day.stores);
@@ -5091,6 +5094,21 @@ async function clearPosTarget() {
   const v = document.getElementById('posTarget').value;
   if (v === 'cur') savePosModels([]); else { delete history[+v].posModels; await saveHistory(); }
   renderPosPreview();
+}
+
+let _posBarOpen = false;
+function posBarHtml(stores, pos) {
+  if (!Array.isArray(pos) || !pos.length) return '';
+  const extra = new Set(posExtra(stores, pos).map(x => x.sn));
+  const cats = {};
+  pos.forEach(x => { if (extra.has(x.sn)) { const c = modelCategory(x.model); const k = c.name || c.key; cats[k] = (cats[k] || 0) + 1; } });
+  const head = '📄 Модели из PDF (POS): <b>' + pos.length + ' шт</b>' + (extra.size < pos.length ? ' · из них ' + (pos.length - extra.size) + ' уже в накладной' : '') +
+    (Object.keys(cats).length ? ' · ' + Object.keys(cats).map(k => esc(k) + ' ' + cats[k]).join(' · ') : '');
+  const list = _posBarOpen ? '<div style="margin-top:8px;font-weight:500;font-size:14px;">' + pos.map((x, i) =>
+    '<div style="padding:4px 0;border-top:1px solid #eee;' + (extra.has(x.sn) ? '' : 'opacity:.5;') + '">' + (i + 1) + '. ' + esc(x.model) +
+    ' <span style="color:#77746b;">· ' + esc(modelCategory(x.model).name || '') + (extra.has(x.sn) ? '' : ' · уже в накладной') + '</span></div>').join('') + '</div>' : '';
+  return '<div style="margin:0 0 12px;padding:11px 14px;border:1px solid #dcd8cd;border-radius:12px;background:#fff;cursor:pointer;font-size:15px;" onclick="_posBarOpen=!_posBarOpen;openHistoryDay(window._histIndex)">' +
+    head + ' <span style="color:#1f6feb;font-size:13px;">' + (_posBarOpen ? 'скрыть ▲' : 'показать ▼') + '</span>' + list + '</div>';
 }
 // ---------- хранилище: место в браузере и на сервере ----------
 const LOCAL_QUOTA = 5 * 1024 * 1024;     // Safari: ~5 МБ на сайт
