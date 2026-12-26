@@ -2026,7 +2026,7 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 19:05 · режим «Снег»</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 19:40 · снег как настоящий</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -6321,96 +6321,284 @@ function snowOn() { try { return localStorage.getItem('makon_snow_v1') === 'on';
 function renderSnowModes() { const v = snowOn() ? 'on' : 'off'; document.querySelectorAll('#snowModes .calc-mode').forEach(b => b.classList.toggle('active', b.dataset.s === v)); }
 function setSnow(v) { try { localStorage.setItem('makon_snow_v1', v); } catch (e) {} renderSnowModes(); if (v === 'on') Snow.start(); else Snow.stop(); }
 const Snow = (function () {
-  let cv = null, ctx = null, raf = 0, flakes = [], W = 0, H = 0, dpr = 1, last = 0, ledgeT = 0;
-  const BIN = 3, MAXH = 18;
-  // места, где собирается снег: верх карточки «Итог» и линия над «Продажи»
-  const LEDGES = [{ sel: '#homeView .totals .total-card.d', pile: null }, { sel: '#homeView .totals .sellers-bar', pile: null }];
-  function resize() {
-    dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
-    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  function flake(top) {
-    const r = Math.random() * 2.2 + 1;
-    return { x: Math.random() * W, y: top ? Math.random() * H : -6, r: r, vy: 0.35 + r * 0.32, ph: Math.random() * 6.28, sw: 0.3 + Math.random() * 0.6 };
-  }
-  function ledges() {
-    LEDGES.forEach(L => {
-      const el = document.querySelector(L.sel);
-      const r = el && el.offsetParent ? el.getBoundingClientRect() : null;
-      L.rect = r && r.width > 20 ? r : null;
-      if (L.rect) {
-        const n = Math.ceil(L.rect.width / BIN);
-        if (!L.pile || L.pile.length !== n) L.pile = new Float32Array(n);
+  // падающий снег — на одном холсте поверх экрана; сугробы — на отдельных холстах ВНУТРИ синей карточки,
+  // поэтому при прокрутке они двигаются вместе с ней и не «отклеиваются»
+  let cv = null, ctx = null, raf = 0, flakes = [], W = 0, H = 0, dpr = 1, last = 0, saveT = 0, host = null;
+  const BIN = 2;                       // ширина ячейки сугроба, px
+  const TOP = 6;                       // запас над максимальной высотой
+  const SPR_N = 10;                    // размеров снежинок
+  const LEDGES = [
+    { key: 'itog', sel: '#homeView .totals .total-card.d', max: 12, maxPhone: 9, round: true },
+    { key: 'line', sel: '#homeView .totals .sellers-bar', max: 15, maxPhone: 10, round: false }
+  ];
+  let sprites = { light: [], dark: [] };
+
+  // ---------- снежинки: заранее нарисованные мягкие кружки ----------
+  function makeSprites() {
+    ['light', 'dark'].forEach(theme => {
+      sprites[theme] = [];
+      for (let k = 0; k < SPR_N; k++) {
+        const r = 0.7 + 2.7 * k / (SPR_N - 1), s = Math.ceil(r * 4 + 4), c = document.createElement('canvas');
+        c.width = c.height = Math.ceil(s * dpr);
+        const g = c.getContext('2d'); g.scale(dpr, dpr);
+        const m = s / 2;
+        if (theme === 'light') {   // лёгкая тень, чтобы снег был виден и на светлом фоне
+          const hg = g.createRadialGradient(m, m + 0.4, 0, m, m + 0.4, r * 1.9);
+          hg.addColorStop(0, 'rgba(40,70,125,0.30)'); hg.addColorStop(1, 'rgba(40,70,125,0)');
+          g.fillStyle = hg; g.beginPath(); g.arc(m, m + 0.4, r * 1.9, 0, 6.2832); g.fill();
+        }
+        const fg = g.createRadialGradient(m, m, 0, m, m, r * 1.45);
+        fg.addColorStop(0, 'rgba(255,255,255,1)'); fg.addColorStop(0.45, 'rgba(255,255,255,0.97)');
+        fg.addColorStop(0.72, 'rgba(255,255,255,0.55)'); fg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = fg; g.beginPath(); g.arc(m, m, r * 1.45, 0, 6.2832); g.fill();
+        sprites[theme].push({ c: c, s: s });
       }
     });
   }
-  function deposit(L, x, amt) {
-    const p = L.pile, i = Math.floor((x - L.rect.left) / BIN);
-    if (i < 1 || i >= p.length - 1) return;
-    // сугроб растёт плавно и расползается в стороны
-    p[i] = Math.min(MAXH, p[i] + amt);
-    for (let k = 1; k <= 3; k++) {
-      const a = amt * (0.55 / k);
-      if (i - k >= 0) p[i - k] = Math.min(MAXH, p[i - k] + a);
-      if (i + k < p.length) p[i + k] = Math.min(MAXH, p[i + k] + a);
+  function newFlake(anywhere) {
+    const z = Math.pow(Math.random(), 0.8) * 0.65 + 0.35;      // 0.35 — далеко, 1 — близко
+    return {
+      x: -40 + Math.random() * (W + 80), y: anywhere ? Math.random() * H : -8 - Math.random() * 60, py: 0,
+      z: z, r: 0.7 + z * 2.7, vy: 0.32 + z * 0.92 + Math.random() * 0.12,
+      sway: 0.25 + Math.random() * 0.55, ph: Math.random() * 6.28, phs: 0.006 + Math.random() * 0.018,
+      a: 0.5 + 0.5 * z
+    };
+  }
+  function wind(t) { return 0.06 + 0.2 * Math.sin(t / 6100) + 0.12 * Math.sin(t / 2700 + 1.7); }
+
+  // ---------- сугробы ----------
+  function phone() { return innerWidth <= 640; }
+  function resample(a, m) {
+    const out = new Float32Array(m); if (!a || !a.length) return out;
+    if (a.length === 1) { out.fill(a[0]); return out; }
+    for (let j = 0; j < m; j++) { const p = j * (a.length - 1) / Math.max(1, m - 1), i = Math.floor(p), f = p - i; out[j] = a[i] * (1 - f) + (a[Math.min(a.length - 1, i + 1)] || 0) * f; }
+    return out;
+  }
+  function loadSaved() { try { return JSON.parse(sessionStorage.getItem('makon_snowpile_v1') || '{}'); } catch (e) { return {}; } }
+  function savePiles() {
+    try {
+      const o = {}; LEDGES.forEach(L => { if (L.h) o[L.key] = Array.from(L.h, v => Math.round(v * 10) / 10); });
+      sessionStorage.setItem('makon_snowpile_v1', JSON.stringify(o));
+    } catch (e) {}
+  }
+  // опора: у карточки «Итог» скруглённые углы — снег на них соскальзывает и обтекает край
+  function buildSupport(L, n, w) {
+    const s = new Float32Array(n);
+    if (L.round) {
+      let r = 0; try { r = parseFloat(getComputedStyle(L.el).borderTopLeftRadius) || 0; } catch (e) {}
+      r = Math.min(r, w / 2);
+      for (let i = 0; i < n; i++) {
+        const x = i * BIN, d = Math.min(x, w - x);
+        if (d < r) { const q = r - d; s[i] = -(r - Math.sqrt(Math.max(0, r * r - q * q))); }
+      }
+      L.rad = r;
+    } else L.rad = 0;
+    return s;
+  }
+  function layoutLedge(L, er, hr) {
+    const w = er.width, n = Math.max(4, Math.round(w / BIN) + 1), maxH = phone() ? L.maxPhone : L.max;
+    if (!L.h || L.n !== n || L.maxH !== maxH) {
+      const saved = L.h ? L.h : (L.restore || null);
+      L.h = resample(saved, n); L.n = n; L.maxH = maxH; L.restore = null;
+      L.s = buildSupport(L, n, w);
+      L.noise = new Float32Array(n);   // мягкие бугорки — у каждого сугроба свои
+      const ph = [Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28];
+      for (let i = 0; i < n; i++) { const x = i * BIN; L.noise[i] = 0.55 * Math.sin(x / 23 + ph[0]) + 0.3 * Math.sin(x / 9.5 + ph[1]) + 0.15 * Math.sin(x / 4.1 + ph[2]); }
+      for (let i = 0; i < n; i++) L.h[i] = Math.min(L.h[i], maxH);
+    }
+    L.below = Math.ceil((L.round ? L.rad : 3) + 10);
+    const OVER = 8, cw = Math.ceil(w + OVER * 2), ch = Math.ceil(maxH + TOP + L.below);
+    const left = er.left - hr.left - host.clientLeft - OVER, top = er.top - hr.top - host.clientTop - (maxH + TOP);
+    if (!L.cv) {
+      L.cv = document.createElement('canvas'); L.cv.className = 'snow-pile';
+      L.cv.style.cssText = 'position:absolute;pointer-events:none;z-index:3;';
+      host.appendChild(L.cv); L.cx = L.cv.getContext('2d'); L.settled = []; L.specks = null;
+    }
+    if (L.cv.parentNode !== host) host.appendChild(L.cv);
+    if (L.cw !== cw || L.ch !== ch || L.dpr !== dpr) {
+      L.cw = cw; L.ch = ch; L.dpr = dpr; L.cv.width = Math.ceil(cw * dpr); L.cv.height = Math.ceil(ch * dpr);
+      L.cv.style.width = cw + 'px'; L.cv.style.height = ch + 'px'; L.cx.setTransform(dpr, 0, 0, dpr, 0, 0); L.specks = null;
+    }
+    if (L.left !== left || L.top !== top) { L.left = left; L.top = top; L.cv.style.left = left + 'px'; L.cv.style.top = top + 'px'; }
+    L.OVER = OVER; L.y0 = maxH + TOP; L.w = w;
+    if (!L.specks) {   // искорки и зёрнышки снега — свои у каждого сугроба, не мерцают хаотично
+      L.specks = []; const cnt = Math.round(w / 5);
+      for (let k = 0; k < cnt; k++) L.specks.push({ x: Math.random(), f: 0.15 + Math.random() * 0.75, glint: Math.random() < 0.28, ph: Math.random() * 6.28, sp: 0.0006 + Math.random() * 0.0014 });
     }
   }
-  function drawPile(L) {
-    const p = L.pile, r = L.rect, base = r.top + (L.sel.indexOf('total-card') >= 0 ? 1 : 0);
-    let any = false; for (let i = 0; i < p.length; i++) if (p[i] > 0.3) { any = true; break; }
-    if (!any) return;
-    ctx.beginPath(); ctx.moveTo(r.left, base);
-    for (let i = 0; i < p.length; i++) {
-      // края сугроба сужаются
-      const edge = Math.min(1, i / 6, (p.length - 1 - i) / 6);
-      ctx.lineTo(r.left + i * BIN + BIN / 2, base - p[i] * edge);
+  function deposit(L, x, vol) {
+    const h = L.h, n = h.length, c = x / BIN, sig = 1.7 + Math.random() * 1.9;
+    const lo = Math.max(0, Math.floor(c - 3 * sig)), hi = Math.min(n - 1, Math.ceil(c + 3 * sig));
+    let ws = 0; for (let k = lo; k <= hi; k++) ws += Math.exp(-((k - c) * (k - c)) / (2 * sig * sig));
+    for (let k = lo; k <= hi; k++) {
+      const g = Math.exp(-((k - c) * (k - c)) / (2 * sig * sig)) / ws, room = Math.max(0, 1 - h[k] / L.maxH);
+      h[k] += (vol / BIN) * g * Math.sqrt(room);
     }
-    ctx.lineTo(r.left + r.width, base); ctx.closePath();
-    ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.shadowColor = 'rgba(30,60,120,0.35)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
-    ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   }
+  // снег ложится под естественным углом: слишком крутые места осыпаются вниз, с краёв ссыпается
+  function physics(L, dt) {
+    const h = L.h, s = L.s, n = h.length, S = 1.05, SE = 2.4;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < n - 1; i++) {
+        const d = (s[i] + h[i]) - (s[i + 1] + h[i + 1]);
+        if (d > S) { const m = Math.min(h[i], (d - S) * 0.3); h[i] -= m; h[i + 1] += m; }
+        else if (d < -S) { const m = Math.min(h[i + 1], (-d - S) * 0.3); h[i + 1] -= m; h[i] += m; }
+      }
+      if (h[0] > SE) h[0] -= (h[0] - SE) * 0.3;
+      if (h[n - 1] > SE) h[n - 1] -= (h[n - 1] - SE) * 0.3;
+    }
+    if (L.round) for (let i = 0; i < n; i++) if (s[i] < -L.rad * 0.6) h[i] = 0;   // с крутого скругления снег падает вниз
+    const D = Math.min(0.08, 0.012 * dt), melt = 0.00055 * dt;
+    let prev = h[0];
+    for (let i = 1; i < n - 1; i++) {
+      const cur = h[i];
+      let v = cur + D * (prev - 2 * cur + h[i + 1]) - melt;
+      h[i] = v < 0 ? 0 : (v > L.maxH ? L.maxH : v);
+      prev = cur;
+    }
+    h[0] = Math.max(0, h[0] - melt); h[n - 1] = Math.max(0, h[n - 1] - melt);
+  }
+  function curve(c, P, startMove) {
+    if (startMove) c.moveTo(P[0][0], P[0][1]);
+    for (let i = 0; i < P.length - 1; i++) {
+      const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
+      c.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+    }
+  }
+  function drawPile(L, t, dt) {
+    const c = L.cx, h = L.h, s = L.s, n = h.length, x0 = L.OVER, y0 = L.y0;
+    c.clearRect(0, 0, L.cw, L.ch);
+    let a = -1, b = -1, mx = 0;
+    for (let i = 0; i < n; i++) if (h[i] > 0.12) { if (a < 0) a = i; b = i; if (h[i] > mx) mx = h[i]; }
+    if (a >= 0 && mx > 0.3) {
+      a = Math.max(0, a - 1); b = Math.min(n - 1, b + 1);
+      const X = i => x0 + i * BIN, top = i => y0 - (s[i] + h[i] * (1 + 0.13 * L.noise[i])), bot = i => y0 - s[i] + 0.6;
+      const P = [];
+      // у тонкой линии края обрезаны — снег чуть свисает и закругляется
+      const lipL = (!L.round && a === 0) ? Math.min(L.OVER - 2, 0.8 + h[0] * 0.5) : 0;
+      const lipR = (!L.round && b === n - 1) ? Math.min(L.OVER - 2, 0.8 + h[n - 1] * 0.5) : 0;
+      if (lipL) { P.push([X(0) - lipL, y0 + Math.min(4, h[0] * 0.4)]); P.push([X(0) - lipL * 0.55, y0 - h[0] * 0.6]); }
+      else P.push([X(a), bot(a)]);
+      const step = n > 260 ? 2 : 1;
+      for (let i = a; i <= b; i += step) P.push([X(i), top(i)]);
+      if ((b - a) % step) P.push([X(b), top(b)]);
+      if (lipR) { P.push([X(n - 1) + lipR * 0.55, y0 - h[n - 1] * 0.6]); P.push([X(n - 1) + lipR, y0 + Math.min(4, h[n - 1] * 0.4)]); }
+      else P.push([X(b), bot(b)]);
+      const path = () => {
+        c.beginPath(); curve(c, P, true);
+        for (let i = b; i >= a; i -= step) c.lineTo(X(i), bot(i));
+        c.lineTo(X(a), bot(a)); c.closePath();
+      };
+      // тело сугроба: белый сверху, голубоватая тень внизу и мягкая тень на поверхности под ним
+      const g = c.createLinearGradient(0, y0 - mx - 2, 0, y0 + 2);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#f7faff'); g.addColorStop(1, '#d3dff3');
+      path(); c.fillStyle = g;
+      c.shadowColor = 'rgba(4,18,58,0.42)'; c.shadowBlur = 6; c.shadowOffsetY = 2.5; c.fill();
+      c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+      c.save(); path(); c.clip();
+      const ao = c.createLinearGradient(0, y0 - 4, 0, y0 + 1);
+      ao.addColorStop(0, 'rgba(130,158,210,0)'); ao.addColorStop(1, 'rgba(130,158,210,0.5)');
+      c.fillStyle = ao; c.fillRect(0, y0 - 5, L.cw, L.ch);
+      // зёрна и искорки
+      L.specks.forEach(sp => {
+        const i = Math.min(n - 1, Math.max(0, Math.round(sp.x * (n - 1)))); if (h[i] < 2.2) return;
+        const x = X(i) + (sp.x * (n - 1) - i) * BIN, y = y0 - s[i] - h[i] * sp.f - 0.4;
+        if (sp.glint) {
+          const tw = Math.pow(Math.max(0, Math.sin(t * sp.sp * 6.28 + sp.ph)), 8);
+          if (tw < 0.05) return;
+          c.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.65 * tw).toFixed(3) + ')';
+          c.fillRect(x - 1.4 * tw, y - 0.25, 2.8 * tw, 0.5); c.fillRect(x - 0.25, y - 1.4 * tw, 0.5, 2.8 * tw);
+          c.beginPath(); c.arc(x, y, 0.55, 0, 6.2832); c.fill();
+        } else {
+          c.fillStyle = 'rgba(150,175,222,0.32)'; c.fillRect(x, y, 0.8, 0.8);
+        }
+      });
+      c.restore();
+      // чёткая светлая кромка сверху
+      c.beginPath(); curve(c, P, true); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1; c.stroke();
+    }
+    // только что упавшие снежинки — секунду видны на поверхности и сливаются с сугробом
+    for (let k = L.settled.length - 1; k >= 0; k--) {
+      const f = L.settled[k]; f.a -= 0.02 * dt;
+      if (f.a <= 0) { L.settled.splice(k, 1); continue; }
+      const i = Math.min(n - 1, Math.max(0, Math.round(f.x / BIN)));
+      c.globalAlpha = Math.min(1, f.a); c.fillStyle = '#fff';
+      c.beginPath(); c.arc(x0 + f.x, y0 - (s[i] + h[i]) - f.r * 0.25, f.r * 0.85, 0, 6.2832); c.fill();
+      c.globalAlpha = 1;
+    }
+  }
+
+  // ---------- кадр ----------
   function frame(t) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(3, (t - (last || t)) / 16.7); last = t;
-    if (t - ledgeT > 250) { ledges(); ledgeT = t; }
+    const dt = Math.min(3, (t - (last || t)) / 16.7) || 1; last = t;
+    host = document.querySelector('#homeView .totals');
+    const hostOk = host && host.offsetParent;
+    const hr = hostOk ? host.getBoundingClientRect() : null;
+    LEDGES.forEach(L => {
+      L.el = hostOk ? host.querySelector(L.sel.replace('#homeView .totals ', '')) : null;
+      L.rect = null;
+      if (L.el && L.el.offsetParent) {
+        const er = L.el.getBoundingClientRect();
+        if (er.width > 20) { L.rect = er; layoutLedge(L, er, hr); }
+      }
+      if (L.cv) L.cv.style.display = L.rect ? '' : 'none';
+    });
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const spr = sprites[theme], wv = wind(t);
     ctx.clearRect(0, 0, W, H);
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    ctx.fillStyle = dark ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.95)';
-    ctx.shadowColor = dark ? 'transparent' : 'rgba(40,70,130,0.45)'; ctx.shadowBlur = dark ? 0 : 3;
     for (let i = 0; i < flakes.length; i++) {
       const f = flakes[i];
-      f.ph += 0.02 * dt; f.y += f.vy * dt; f.x += Math.sin(f.ph) * f.sw * dt;
+      f.ph += f.phs * dt; f.py = f.y;
+      f.y += f.vy * dt; f.x += (wv * (0.35 + f.z) + Math.sin(f.ph) * f.sway * 0.55) * dt;
       let landed = false;
-      for (const L of LEDGES) {
-        if (!L.rect) continue;
-        const rr = L.rect;
-        if (f.x > rr.left && f.x < rr.right) {
-          const i2 = Math.floor((f.x - rr.left) / BIN), top = rr.top - (L.pile[i2] || 0);
-          if (f.y >= top - 1 && f.y <= top + f.vy * dt + 2) { deposit(L, f.x, f.r * 0.6); landed = true; break; }
+      if (f.z > 0.5) for (const L of LEDGES) {
+        const r = L.rect; if (!r || f.x < r.left || f.x > r.right) continue;
+        const lx = f.x - r.left, k = Math.min(L.n - 1, Math.max(0, Math.round(lx / BIN)));
+        if (L.round && L.s[k] < -L.rad * 0.55) continue;                 // по крутому краю — пролетает мимо
+        const surf = r.top - (L.s[k] + L.h[k]);
+        if (f.y + f.r * 0.4 >= surf && f.py + f.r * 0.4 <= surf + 1.5) {
+          deposit(L, lx, Math.PI * f.r * f.r * 1.35);
+          if (L.settled.length < 80) L.settled.push({ x: lx, r: f.r, a: 1.2 });
+          landed = true; break;
         }
       }
-      if (landed || f.y > H + 6) { flakes[i] = flake(false); continue; }
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+      if (landed || f.y > H + 12 || f.x < -60 || f.x > W + 60) { flakes[i] = newFlake(false); continue; }
+      const sp = spr[Math.min(SPR_N - 1, Math.max(0, Math.round((f.r - 0.7) / 2.7 * (SPR_N - 1))))];
+      ctx.globalAlpha = f.a; ctx.drawImage(sp.c, f.x - sp.s / 2, f.y - sp.s / 2, sp.s, sp.s);
     }
-    ctx.shadowBlur = 0;
-    // очень медленно тает, чтобы сугроб не рос бесконечно
-    LEDGES.forEach(L => { if (!L.rect) return; for (let i = 0; i < L.pile.length; i++) if (L.pile[i] > 0) L.pile[i] = Math.max(0, L.pile[i] - 0.0016 * dt); drawPile(L); });
+    ctx.globalAlpha = 1;
+    LEDGES.forEach(L => { if (!L.rect) return; physics(L, dt); drawPile(L, t, dt); });
+    if (t - saveT > 3000) { saveT = t; savePiles(); }
+  }
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    cv.width = Math.ceil(W * dpr); cv.height = Math.ceil(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    makeSprites();
+    const want = Math.round(Math.min(220, Math.max(60, W * H / 7000)));
+    while (flakes.length < want) flakes.push(newFlake(true));
+    if (flakes.length > want) flakes.length = want;
   }
   function start() {
     if (cv) return;
     cv = document.createElement('canvas'); cv.id = 'snowCanvas';
-    cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:45;';
-    document.body.appendChild(cv); ctx = cv.getContext('2d'); resize();
-    const n = Math.round(Math.min(160, Math.max(50, W * H / 9000)));
-    flakes = []; for (let i = 0; i < n; i++) flakes.push(flake(true));
-    ledges(); window.addEventListener('resize', resize); last = 0; raf = requestAnimationFrame(frame);
+    cv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:45;';
+    document.body.appendChild(cv); ctx = cv.getContext('2d');
+    const saved = loadSaved(); LEDGES.forEach(L => { L.restore = saved[L.key] || null; });
+    flakes = []; resize();
+    window.addEventListener('resize', resize); last = 0; raf = requestAnimationFrame(frame);
   }
   function stop() {
     if (!cv) return;
-    cancelAnimationFrame(raf); window.removeEventListener('resize', resize); cv.remove(); cv = null; ctx = null; flakes = [];
-    LEDGES.forEach(L => { L.pile = null; });
+    cancelAnimationFrame(raf); window.removeEventListener('resize', resize);
+    savePiles(); cv.remove(); cv = null; ctx = null; flakes = [];
+    LEDGES.forEach(L => { if (L.cv) L.cv.remove(); L.cv = null; L.cx = null; L.h = null; L.n = 0; L.cw = 0; L.left = L.top = null; L.settled = []; });
   }
-  document.addEventListener('visibilitychange', () => { if (!cv) return; if (document.hidden) { cancelAnimationFrame(raf); } else { last = 0; raf = requestAnimationFrame(frame); } });
+  document.addEventListener('visibilitychange', () => {
+    if (!cv) return;
+    if (document.hidden) { cancelAnimationFrame(raf); savePiles(); } else { last = 0; raf = requestAnimationFrame(frame); }
+  });
+  window.addEventListener('pagehide', () => { if (cv) savePiles(); });
   return { start: start, stop: stop };
 })();
 if (snowOn()) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => Snow.start()); else Snow.start(); }
