@@ -963,11 +963,12 @@
           <button class="menu-item" onclick="openStats('shift')">📈 Статистика</button>
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
           <button class="menu-item" onclick="openRestore()">📥 Восстановить отчёты</button>
+          <button class="menu-item" onclick="openPosImport()">📄 Модели из PDF (POS)</button>
           <button class="menu-item" onclick="openStorage()">💽 Хранилище</button>
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 11:55 · подтянуть отчёты из группы</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 12:20 · модели из PDF для категорий</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1314,6 +1315,19 @@
     <div class="modal-actions" style="margin-top:14px;">
       <button type="button" class="btn btn-ghost" onclick="closeRestore()">Закрыть</button>
       <button type="button" class="btn btn-primary" id="restoreSaveBtn" onclick="saveRestore()" disabled>Сохранить</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="posOverlay" onclick="if(event.target===this)closePosImport()">
+  <div class="modal" style="max-width:620px;">
+    <h2>📄 Модели из PDF (POS)</h2>
+    <div class="sub">Накладная смены из Makon POS → только модели, для категорий (Apple / Android / …). В накладные и рейтинг не попадают.</div>
+    <div class="field"><label>Куда</label><select id="posTarget" onchange="renderPosPreview()"></select></div>
+    <div class="field"><label>PDF-файл</label><input type="file" id="posFile" accept="application/pdf,.pdf" onchange="loadPosPdf(this.files[0])"></div>
+    <div id="posPreview"></div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-ghost" onclick="closePosImport()">Закрыть</button>
+      <button type="button" class="btn btn-primary" id="posSaveBtn" onclick="savePosImport()" disabled>Сохранить</button>
     </div>
   </div>
 </div>
@@ -2181,6 +2195,8 @@ const VENDOR = 'https://juraboyzxc.github.io/JoraMM/vendor/';
 const VENDOR_SRI = {
   'html2canvas.min.js': 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H',
   'jspdf.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3',
+  'pdf.min.js': 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e',
+  'pdf.worker.min.js': 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2',
 };
 function loadVendor(name) {
   return new Promise((res, rej) => {
@@ -3010,7 +3026,7 @@ async function endDay() {
   STORE_NAMES.forEach(n => { if (data[n]) snapshot[n] = JSON.parse(JSON.stringify(data[n])); });
   const snapsSep = {};
   STAFF_LIST.filter(s => s.separate).forEach(s => { snapsSep[s.code] = loadSepSnaps(s.code); });
-  history.push({ date: now.toISOString(), label: dayLabel(now), stores: snapshot, reports: reports.slice(), snaps: loadSnaps(), snapsSep: snapsSep, snapsJahon: loadSepSnaps('J'), snapsBilol: loadSepSnaps('J'), snapsEldor: loadSepSnaps('E'), snapsQuvonch: loadSepSnaps('Q'), snapsAbdulaziz: loadSepSnaps('A'), expenses: { items: expenses.items.slice(), inCash: !!expCfg.inCash }, cashChecks: cashChecks.slice(), cashOut: cashOut.slice() });
+  history.push({ date: now.toISOString(), label: dayLabel(now), stores: snapshot, posModels: loadPosModels(), reports: reports.slice(), snaps: loadSnaps(), snapsSep: snapsSep, snapsJahon: loadSepSnaps('J'), snapsBilol: loadSepSnaps('J'), snapsEldor: loadSepSnaps('E'), snapsQuvonch: loadSepSnaps('Q'), snapsAbdulaziz: loadSepSnaps('A'), expenses: { items: expenses.items.slice(), inCash: !!expCfg.inCash }, cashChecks: cashChecks.slice(), cashOut: cashOut.slice() });
 
   // обнуляем магазины и отчёты смены
   data = {};
@@ -3021,6 +3037,7 @@ async function endDay() {
   resetSepReports();
   expenses = { items: [] };
   cashChecks = []; saveCashChecks(); cashCounts = {}; saveCashCounts(); cashOut = []; saveCashOut();
+  savePosModels([]);
   addDayRows();
 
   // запускаем сохранение и сразу скачиваем бэкап (пока действует нажатие кнопки — иначе Safari может заблокировать)
@@ -4258,8 +4275,8 @@ function statsDays() {
   const days = history
     .map((d, i) => ({ d: d, i: i }))
     .filter(x => x.d && x.d.stores && new Date(x.d.date).getTime() >= start)
-    .map(x => ({ ts: new Date(x.d.date).getTime(), stores: x.d.stores, current: false, dayIndex: x.i, label: x.d.label }));
-  days.push({ ts: Date.now(), stores: data, current: true, dayIndex: null, label: 'Текущая смена' });
+    .map(x => ({ ts: new Date(x.d.date).getTime(), stores: x.d.stores, catStores: withPosStore(x.d.stores, x.d.posModels), current: false, dayIndex: x.i, label: x.d.label }));
+  days.push({ ts: Date.now(), stores: data, catStores: withPosStore(data, loadPosModels()), current: true, dayIndex: null, label: 'Текущая смена' });
   return days;
 }
 
@@ -4961,6 +4978,120 @@ function showWarnToast(text) {
   document.body.appendChild(d);
   setTimeout(() => d.remove(), 8000);
 }
+
+// ---------- модели из PDF Makon POS (только для категорий) ----------
+const POS_KEY = 'makon_posmodels_v1';
+function loadPosModels() { try { const r = JSON.parse(localStorage.getItem(POS_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
+function savePosModels(a) { try { localStorage.setItem(POS_KEY, JSON.stringify(a || [])); } catch (e) {} }
+function invoiceTails(stores) {
+  const set = new Set();
+  storeKeysOf(stores).forEach(n => { const st = stores[n]; if (!st || !Array.isArray(st.sheets)) return;
+    st.sheets.forEach(sh => (sh.rashod || []).forEach(e => String(e.model || '').toLowerCase().split(/\s+/).forEach(t => { if (t.length === 4 && /\d/.test(t)) set.add(t); }))); });
+  return set;
+}
+// модели из PDF, которых ещё нет в накладных (по последним 4 знакам IMEI/SN)
+function posExtra(stores, pos) {
+  if (!Array.isArray(pos) || !pos.length) return [];
+  const tails = invoiceTails(stores);
+  return pos.filter(x => !tails.has(String(x.sn || '').slice(-4).toLowerCase()));
+}
+function withPosStore(stores, pos) {
+  const extra = posExtra(stores, pos);
+  if (!extra.length) return stores;
+  const o = Object.assign({}, stores);
+  o['__POS'] = { sheets: [{ rashod: extra.map(x => ({ model: x.model, qty: 1, price: null, seller: 'POS', pos: true })), prihod: [] }], current: 0 };
+  return o;
+}
+let _posParsed = [];
+function openPosImport() {
+  closeMenu();
+  let opts = '<option value="cur">Текущая смена</option>';
+  for (let i = history.length - 1; i >= Math.max(0, history.length - 7); i--) opts += '<option value="' + i + '">' + esc(history[i].label) + ' (история)</option>';
+  document.getElementById('posTarget').innerHTML = opts;
+  document.getElementById('posFile').value = '';
+  _posParsed = [];
+  renderPosPreview();
+  document.getElementById('posOverlay').classList.add('open');
+}
+function closePosImport() { document.getElementById('posOverlay').classList.remove('open'); }
+async function pdfToText(file) {
+  await loadVendor('pdf.worker.min.js');   // воркер в основном потоке (так работает и на Mac-загрузчике)
+  await loadVendor('pdf.min.js');
+  const lib = window.pdfjsLib;
+  lib.GlobalWorkerOptions.workerSrc = VENDOR + 'pdf.worker.min.js';
+  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  let out = '';
+  for (let p = 1; p <= doc.numPages; p++) {
+    const tc = await (await doc.getPage(p)).getTextContent();
+    out += tc.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('') + '\n';
+  }
+  return out;
+}
+function parsePosText(text) {
+  let t = String(text).replace(/\s+/g, ' ');
+  const a = t.search(/1\.\s*ПРОДАНО/i), b = t.search(/4\.\s*КУПЛЕНО/i);
+  if (a < 0) return [];
+  t = ' ' + t.slice(a, b > a ? b : undefined).replace(/нет\s+за\S{0,2}упочной\s+цены/gi, ' ');
+  const re = /\s(\d{1,3})\s+([^$]{2,90}?)\s+([A-Z0-9]{8,17})\s+(?=\$|—)/g;
+  const out = []; let m, expect = 1;
+  while ((m = re.exec(t))) {
+    if (+m[1] !== expect) { if (+m[1] > expect && +m[1] < expect + 3) expect = +m[1]; else { re.lastIndex = m.index + 1; continue; } }
+    const name = m[2].replace(/\s+/g, ' ').trim();
+    out.push({ model: name + ' ' + m[3].slice(-4), sn: m[3] });
+    expect++;
+  }
+  return out;
+}
+async function loadPosPdf(file) {
+  const box = document.getElementById('posPreview');
+  if (!file) return;
+  box.innerHTML = '<div class="st-note">Читаю PDF…</div>';
+  try { _posParsed = parsePosText(await pdfToText(file)); }
+  catch (e) { _posParsed = []; box.innerHTML = '<div class="st-note" style="color:#b00020;">Не получилось прочитать PDF: ' + esc(e.message || String(e)) + '</div>'; return; }
+  renderPosPreview();
+}
+function posTargetInfo() {
+  const v = document.getElementById('posTarget').value;
+  if (v === 'cur') return { stores: data, pos: loadPosModels() };
+  const d = history[+v] || {};
+  return { stores: d.stores || {}, pos: d.posModels || [] };
+}
+function renderPosPreview() {
+  const box = document.getElementById('posPreview'), btn = document.getElementById('posSaveBtn');
+  const tg = posTargetInfo();
+  const have = new Set(tg.pos.map(x => x.sn)), tails = invoiceTails(tg.stores);
+  let html = tg.pos.length ? '<div class="st-note">Уже загружено сюда: <b>' + tg.pos.length + '</b> моделей. <a href="#" onclick="clearPosTarget();return false;">Удалить загруженные</a></div>' : '';
+  if (!_posParsed.length) { box.innerHTML = html + (document.getElementById('posFile').value ? '<div class="st-note">В PDF не нашёл продаж (разделы «Продано…»).</div>' : ''); btn.disabled = true; btn.textContent = 'Сохранить'; return; }
+  const cats = {}; let fresh = 0;
+  const rows = _posParsed.map((x, i) => {
+    const dupPos = have.has(x.sn), inInv = tails.has(x.sn.slice(-4).toLowerCase());
+    const c = modelCategory(x.model);
+    if (!dupPos) { fresh++; if (!inInv) cats[c.name || c.key] = (cats[c.name || c.key] || 0) + 1; }
+    return '<div style="padding:6px 10px;border-bottom:1px solid #eee;' + (dupPos ? 'opacity:.45;' : '') + '">' + (i + 1) + '. ' + esc(x.model) +
+      ' <span style="color:#77746b;">· ' + esc(c.name || c.key) + (dupPos ? ' · уже загружено' : inInv ? ' · уже есть в накладной' : '') + '</span></div>';
+  }).join('');
+  html += '<div class="st-note">Найдено продаж: <b>' + _posParsed.length + '</b>. В категории добавится: ' +
+    (Object.keys(cats).length ? Object.keys(cats).map(k => esc(k) + ' ' + cats[k]).join(', ') : 'ничего нового') + '</div>' +
+    '<div class="saved-reps" style="display:block;max-height:300px;overflow:auto;">' + rows + '</div>';
+  box.innerHTML = html;
+  btn.disabled = !fresh; btn.textContent = fresh ? 'Сохранить ' + fresh + ' мод.' : 'Нечего сохранять';
+}
+async function savePosImport() {
+  const v = document.getElementById('posTarget').value, tg = posTargetInfo();
+  const have = new Set(tg.pos.map(x => x.sn));
+  const add = _posParsed.filter(x => !have.has(x.sn));
+  if (!add.length) return;
+  const all = tg.pos.concat(add);
+  if (v === 'cur') savePosModels(all); else { history[+v].posModels = all; await saveHistory(); }
+  showToast('📄 Добавлено моделей: ' + add.length);
+  renderPosPreview();
+}
+async function clearPosTarget() {
+  if (!confirm('Удалить загруженные из PDF модели для этого дня?')) return;
+  const v = document.getElementById('posTarget').value;
+  if (v === 'cur') savePosModels([]); else { delete history[+v].posModels; await saveHistory(); }
+  renderPosPreview();
+}
 // ---------- хранилище: место в браузере и на сервере ----------
 const LOCAL_QUOTA = 5 * 1024 * 1024;     // Safari: ~5 МБ на сайт
 const SERVER_QUOTA = 500 * 1024 * 1024;  // Supabase Free: 500 МБ
@@ -5189,8 +5320,8 @@ function renderCatStats() {
   const by = {};
   _noSeller = [];
   all.forEach(c => { by[c.key] = { cat: c, n: 0, sum: 0, models: {} }; });
-  days.forEach(d => storeKeysOf(d.stores).forEach(name => {
-    const st = d.stores[name];
+  days.forEach(d => { const cs = d.catStores || d.stores; storeKeysOf(cs).forEach(name => {
+    const st = cs[name];
     if (!st || !Array.isArray(st.sheets)) return;
     st.sheets.forEach((sh, si) => (sh.rashod || []).forEach((e, ri) => {
       const m = (e.model || '').trim();
@@ -5208,7 +5339,7 @@ function renderCatStats() {
       if (!b.models[k].variants[vk]) b.models[k].variants[vk] = { display: vd, n: 0 };
       b.models[k].variants[vk].n++;
     }));
-  }));
+  }); });
   const rows = all.map(c => by[c.key]).filter(r => r.n > 0).sort((a, b) => b.n - a.n || b.sum - a.sum);
   window._catCopy = {};
   rows.forEach(r => {
@@ -5300,15 +5431,15 @@ function statsPeriodData(period) {
   // категории (Apple / Android / Ноутбук / Другое) за тот же период
   const cb = {};
   CATEGORIES.concat([CAT_OTHER]).forEach(c => { cb[c.key] = { cat: c, n: 0 }; });
-  days.forEach(d => storeKeysOf(d.stores).forEach(name => {
-    const st = d.stores[name];
+  days.forEach(d => { const cs = d.catStores || d.stores; storeKeysOf(cs).forEach(name => {
+    const st = cs[name];
     if (!st || !Array.isArray(st.sheets)) return;
     st.sheets.forEach(sh => (sh.rashod || []).forEach(e => {
       const m = (e.model || '').trim();
       if (!m || isPlaceholderModel(m)) return;
       cb[modelCategory(m).key].n++;
     }));
-  }));
+  }); });
   // все 4 категории всегда (даже с нулём), чтобы картинка выглядела одинаково
   const cats = Object.values(cb).sort((a, b) => b.n - a.n);
   return { title: title, sub: sub, rows: rows, shifts: days.length, cats: cats,
@@ -5691,7 +5822,7 @@ const SB_KEY = 'sb_publishable_jWTmlBOZF3FXck7bp5JJ0A_iwidwZDm';
 const SYNC_DEVICE_KEY = 'makon_sync_device_v1';
 const SYNC_DIRTY_KEY = 'makon_sync_dirty_v1';
 const SYNC_META_KEY = 'makon_sync_meta_v1';
-const SYNC_EXTRA_KEYS = ['makon_cashcounts_v2', 'makon_stats_start_v1', 'makon_stats_from_dec1_v1', 'makon_draft_v1', 'makon_tg_chat_v1', 'makon_tg_dm_v1'];
+const SYNC_EXTRA_KEYS = ['makon_posmodels_v1', 'makon_cashcounts_v2', 'makon_stats_start_v1', 'makon_stats_from_dec1_v1', 'makon_draft_v1', 'makon_tg_chat_v1', 'makon_tg_dm_v1'];
 const sync = {
   client: null, user: null, ready: false, applying: false, starting: false,
   timers: {}, lastPushed: {}, device: '', status: 'off', channel: null,
