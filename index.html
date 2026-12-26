@@ -967,7 +967,7 @@
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 11:40 · подсказка цены, сигнал повтора IMEI</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 11:55 · подтянуть отчёты из группы</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1304,8 +1304,10 @@
 <div class="overlay" id="restoreOverlay" onclick="if(event.target===this)closeRestore()">
   <div class="modal" style="max-width:620px;">
     <h2>📥 Восстановить отчёты</h2>
-    <div class="sub">Скопируйте отчёты из Telegram-группы и вставьте сюда — программа сама разложит их по часам</div>
+    <div class="sub">Нажмите «Подтянуть из группы» (бот хранит сообщения 3 дня) или вставьте текст из Telegram вручную</div>
     <div class="field"><label>Куда сохранить</label><select id="restoreTarget" onchange="parseRestore()"></select></div>
+    <div style="margin:4px 0 12px;"><button type="button" class="btn btn-primary" id="restoreFetchBtn" style="width:100%;" onclick="fetchGroupReports()">📡 Подтянуть из группы</button>
+      <div id="restoreDays" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;"></div></div>
     <div class="field"><label>Текст из Telegram</label>
       <textarea id="restoreText" rows="8" style="width:100%;font-size:14px;padding:10px;border-radius:10px;border:1px solid #dcd8cd;box-sizing:border-box;" placeholder="Вставьте сюда сообщения с отчётами (можно сразу много)" oninput="parseRestore()"></textarea></div>
     <div id="restorePreview"></div>
@@ -4782,8 +4784,35 @@ function openRestore() {
   for (let i = history.length - 1; i >= Math.max(0, history.length - 7); i--) opts += '<option value="' + i + '">' + esc(history[i].label) + ' (история)</option>';
   sel.innerHTML = opts;
   document.getElementById('restoreText').value = '';
+  document.getElementById('restoreDays').innerHTML = '';
   parseRestore();
   document.getElementById('restoreOverlay').classList.add('open');
+}
+let _groupMsgs = [];
+async function fetchGroupReports() {
+  const btn = document.getElementById('restoreFetchBtn'), box = document.getElementById('restoreDays');
+  if (!sync.client || !sync.user) { alert('Сначала войдите в облако: Меню → ☁ Облако.'); return; }
+  btn.disabled = true; btn.textContent = 'Подтягиваю…';
+  try {
+    const r = await tgCall('fetch', {});
+    _groupMsgs = r.messages || [];
+    const days = {};
+    _groupMsgs.forEach(m => { const d = new Date(m.date * 1000); const k = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }); (days[k] = days[k] || []).push(m); });
+    const keys = Object.keys(days);
+    box.innerHTML = keys.length ? '<div class="st-note" style="width:100%;margin:0;">Выберите день:</div>' + keys.map(k =>
+      '<button type="button" class="calc-mode" onclick="fillGroupDay(\'' + k + '\')">' + esc(k) + ' (' + days[k].length + ')</button>').join('')
+      : '<div class="st-note" style="margin:0;">В группе нет новых сообщений за последние 3 дня.</div>';
+    window._groupDays = days;
+    if (keys.length === 1) fillGroupDay(keys[0]);
+  } catch (e) { box.innerHTML = '<div class="st-note" style="color:#b00020;margin:0;">Не получилось: ' + esc(e.message || String(e)) + '</div>'; }
+  btn.disabled = false; btn.textContent = '📡 Подтянуть из группы';
+}
+function fillGroupDay(k) {
+  const list = (window._groupDays || {})[k] || [];
+  const p = x => String(x).padStart(2, '0');
+  document.getElementById('restoreText').value = list.map(m => { const d = new Date(m.date * 1000);
+    return '[' + p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + '] ' + (m.from || '') + ':\n' + m.text; }).join('\n\n');
+  parseRestore();
 }
 function closeRestore() { document.getElementById('restoreOverlay').classList.remove('open'); }
 function restoreNameMap() {
