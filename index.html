@@ -61,6 +61,7 @@
   .draft-panel textarea:focus { outline: 2px solid var(--rashod); border-color: var(--rashod); }
   .draft-saved { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 16px; }
   .calc { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .modal .calc { margin-top: 6px; border-top: 0; padding-top: 0; }
   .calc-modes { display: flex; gap: 6px; margin-bottom: 12px; }
   .calc-mode {
     flex: 1; padding: 8px 6px; border: 1px solid var(--line); background: #fff;
@@ -349,7 +350,8 @@
   .sheet-nav button:disabled { opacity: .35; cursor: default; }
   .sheet-nav .label { font-weight: 600; min-width: 70px; text-align: center; }
 
-  .store-list { display: grid; gap: 12px; }
+  .store-list { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .store-list { grid-template-columns: 1fr; } }
   .store-card {
     background: var(--paper);
     border: 1px solid var(--line);
@@ -962,13 +964,14 @@
           <button class="menu-item" onclick="openManagePanel('staff')">👥 Сотрудники</button>
           <button class="menu-item" onclick="openStats('shift')">📈 Статистика</button>
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
+          <button class="menu-item" onclick="openCalc()">🧮 Кредитный калькулятор</button>
           <button class="menu-item" onclick="openRestore()">📥 Восстановить отчёты</button>
           <button class="menu-item" onclick="openPosImport()">📄 Модели из PDF (POS)</button>
           <button class="menu-item" onclick="openStorage()">💽 Хранилище</button>
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 12:45 · модели из PDF видны в истории</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 13:00 · без черновика, калькулятор в меню, магазины по два</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1026,36 +1029,10 @@
     </div>
     </div>
 
-    <aside class="draft-panel">
-      <div class="draft-head">Черновик</div>
-      <textarea id="draftArea" placeholder="Здесь можно писать любые заметки…"></textarea>
-      <div class="draft-saved" id="draftSaved"></div>
-
-      <div class="calc">
-        <div class="draft-head">Кредитный калькулятор</div>
-        <div class="calc-modes">
-          <button type="button" class="calc-mode active" id="modeFwd" onclick="calcSetMode('fwd')">Посчитать платёж</button>
-          <button type="button" class="calc-mode" id="modeBwd" onclick="calcSetMode('bwd')">Узнать остаток</button>
-        </div>
-
-        <div class="calc-field">
-          <label id="calcLabel">Остаток ($)</label>
-          <input id="calcInput" type="number" min="0" step="any" oninput="calcCompute()" placeholder="например 100">
-        </div>
-        <div class="calc-field">
-          <label>Срок (месяцев)</label>
-          <div class="calc-months" id="calcMonths">
-            <button type="button" class="cm" onclick="calcPickMonth(1)">1</button>
-            <button type="button" class="cm" onclick="calcPickMonth(2)">2</button>
-            <button type="button" class="cm" onclick="calcPickMonth(3)">3</button>
-            <button type="button" class="cm" onclick="calcPickMonth(4)">4</button>
-            <button type="button" class="cm" onclick="calcPickMonth(5)">5</button>
-            <button type="button" class="cm" onclick="calcPickMonth(6)">6</button>
-          </div>
-        </div>
-        <div class="calc-result" id="calcResult">Введите сумму и выберите срок</div>
-      </div>
-    </aside>
+    <div style="display:none;">
+      <textarea id="draftArea"></textarea>
+      <div id="draftSaved"></div>
+    </div>
    </div>
   </div>
 
@@ -1329,6 +1306,37 @@
     <div class="modal-actions" style="margin-top:14px;">
       <button type="button" class="btn btn-ghost" onclick="closePosImport()">Закрыть</button>
       <button type="button" class="btn btn-primary" id="posSaveBtn" onclick="savePosImport()" disabled>Сохранить</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="calcOverlay" onclick="if(event.target===this)closeCalc()">
+  <div class="modal" style="max-width:460px;">
+    <h2>🧮 Кредитный калькулятор</h2>
+      <div class="calc">
+                <div class="calc-modes">
+          <button type="button" class="calc-mode active" id="modeFwd" onclick="calcSetMode('fwd')">Посчитать платёж</button>
+          <button type="button" class="calc-mode" id="modeBwd" onclick="calcSetMode('bwd')">Узнать остаток</button>
+        </div>
+
+        <div class="calc-field">
+          <label id="calcLabel">Остаток ($)</label>
+          <input id="calcInput" type="number" min="0" step="any" oninput="calcCompute()" placeholder="например 100">
+        </div>
+        <div class="calc-field">
+          <label>Срок (месяцев)</label>
+          <div class="calc-months" id="calcMonths">
+            <button type="button" class="cm" onclick="calcPickMonth(1)">1</button>
+            <button type="button" class="cm" onclick="calcPickMonth(2)">2</button>
+            <button type="button" class="cm" onclick="calcPickMonth(3)">3</button>
+            <button type="button" class="cm" onclick="calcPickMonth(4)">4</button>
+            <button type="button" class="cm" onclick="calcPickMonth(5)">5</button>
+            <button type="button" class="cm" onclick="calcPickMonth(6)">6</button>
+          </div>
+        </div>
+        <div class="calc-result" id="calcResult">Введите сумму и выберите срок</div>
+      </div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-ghost" onclick="closeCalc()">Закрыть</button>
     </div>
   </div>
 </div>
@@ -5110,6 +5118,8 @@ function posBarHtml(stores, pos) {
   return '<div style="margin:0 0 12px;padding:11px 14px;border:1px solid #dcd8cd;border-radius:12px;background:#fff;cursor:pointer;font-size:15px;" onclick="_posBarOpen=!_posBarOpen;openHistoryDay(window._histIndex)">' +
     head + ' <span style="color:#1f6feb;font-size:13px;">' + (_posBarOpen ? 'скрыть ▲' : 'показать ▼') + '</span>' + list + '</div>';
 }
+function openCalc() { closeMenu(); document.getElementById('calcOverlay').classList.add('open'); setTimeout(() => { const i = document.getElementById('calcInput'); if (i) i.focus(); }, 50); }
+function closeCalc() { document.getElementById('calcOverlay').classList.remove('open'); }
 // ---------- хранилище: место в браузере и на сервере ----------
 const LOCAL_QUOTA = 5 * 1024 * 1024;     // Safari: ~5 МБ на сайт
 const SERVER_QUOTA = 500 * 1024 * 1024;  // Supabase Free: 500 МБ
