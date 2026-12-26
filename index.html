@@ -1959,6 +1959,21 @@ html.rd .rdi-box { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 html.rd .rdi-search { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.4-4.4'/%3E%3C/svg%3E"); }
 html.rd .rdi-lock { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='10' rx='2.5'/%3E%3Cpath d='M8 10.5V8a4 4 0 0 1 8 0v2.5'/%3E%3C/svg%3E"); }
 html.rd .rdi-list { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E"); }
+
+/* ---------- поиск: текущая смена заметнее, расход/приход цветом ---------- */
+html.rd .gs-card { position: relative; border: 1px solid var(--rd-border) !important; border-left: 4px solid var(--rd-brand) !important; background: var(--rd-surface) !important; }
+html.rd .gs-card.p { border-left-color: var(--rd-orange) !important; }
+html.rd .gs-card:not(.cur) { background: var(--rd-surface-2) !important; }
+html.rd .gs-card:not(.cur) .gs-model { color: var(--rd-ink-2); }
+html.rd .gs-card.cur { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rd-green) 45%, transparent), 0 6px 16px -10px rgba(15, 154, 85, .45) !important; }
+html.rd .gs-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
+html.rd .gs-day { font-weight: 700; color: var(--rd-ink-2); font-size: 12.5px; }
+html.rd .gs-day.cur { padding: 2px 9px 2px 8px; border-radius: 999px; background: var(--rd-green-soft); color: var(--rd-green-ink); display: inline-flex; align-items: center; gap: 5px; }
+html.rd .gs-day.cur::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--rd-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rd-green) 25%, transparent); }
+html.rd .gs-kind { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .02em; color: #fff; }
+html.rd .gs-kind.r { background: linear-gradient(180deg, #2d7bf4, #1d68e4); }
+html.rd .gs-kind.p { background: linear-gradient(180deg, #f2702a, #e3560c); }
+html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
 </style>
 </head>
 <body>
@@ -2010,7 +2025,7 @@ html.rd .rdi-list { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 13:45 · окна в новом стиле</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 14:00 · поиск: смена и цвета</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -5323,8 +5338,11 @@ function runGlobalSearch() {
     '<div class="gsearch-list">' + _gsResults.map((x, i) => {
       const e = x.e, inf = x.info;
       const seller = e.seller ? (SELLER_NAMES[sellerLetter(e.seller)] || e.seller) : '';
-      return '<div class="gs-card' + (inf.kind === 'p' ? ' p' : '') + '" onclick="openSearchResult(' + i + ')">' +
-        '<div class="gs-where"><b>' + esc(inf.label) + '</b> · ' + esc(inf.store) + ' · лист ' + (inf.si + 1) + ', строка ' + inf.r + ' · ' + (inf.kind === 'r' ? 'Расход' : 'Приход') + '</div>' +
+      const cur = inf.dayIndex == null;
+      return '<div class="gs-card' + (inf.kind === 'p' ? ' p' : '') + (cur ? ' cur' : '') + '" onclick="openSearchResult(' + i + ')">' +
+        '<div class="gs-where">' + (cur ? '<span class="gs-day cur">Текущая смена</span>' : '<span class="gs-day">' + esc(inf.label) + '</span>') +
+          '<span class="gs-kind ' + (inf.kind === 'r' ? 'r' : 'p') + '">' + (inf.kind === 'r' ? 'Расход' : 'Приход') + '</span>' +
+          '<span class="gs-loc">' + esc(inf.store) + ' · лист ' + (inf.si + 1) + ', строка ' + inf.r + '</span></div>' +
         '<div class="gs-model">' + hlText(e.model, q) + (e.price != null ? ' — ' + fmt(e.price) + '$' : '') + '</div>' +
         '<div class="gs-meta">' +
           (seller ? 'Продавец: <b>' + esc(seller) + '</b>' : '') +
