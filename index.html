@@ -120,6 +120,9 @@
   .recv-sec .tot { color: #0d7a6f; }
   .seller-chip.sb-total { background: var(--ink, #16181d); color: #fff; border-color: var(--ink, #16181d); font-weight: 800; }
   .seller-chip.sb-total .cnt { color: #fff; }
+  .rep-reminder { margin: 0 0 12px; padding: 11px 14px; border-radius: 12px; font-weight: 700; font-size: 15px; background: #fff4dc; color: #7a4f00; border: 1px solid #f0d9a5; }
+  .rep-reminder.sent { background: #fde8e8; color: #a3001b; border-color: #f3c0c0; }
+  .rep-reminder small { display: block; font-weight: 500; font-size: 13px; opacity: .85; margin-top: 2px; }
   .sync-dot { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; cursor: pointer; border: 1px solid transparent; }
   .sync-dot.ok { background: #e6f4ea; color: #1e7b3a; border-color: #bfe3c9; }
   .sync-dot.pending { background: #fff4dc; color: #8a5a00; border-color: #f0d9a5; }
@@ -588,6 +591,8 @@
   .field input:focus, .field select:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
   .modal-actions { display: flex; gap: 10px; margin-top: 6px; }
   .modal-actions .btn { flex: 1; }
+  .btn-primary { background: #1f6feb; color: #fff; border: 1px solid #1f6feb; }
+  .btn-primary:disabled { background: #c9d6ea; border-color: #c9d6ea; color: #fff; cursor: default; }
   .urgent-toggle {
     display: flex; align-items: center; gap: 8px; margin: 4px 0 12px;
     font-size: 14px; font-weight: 600; color: #b00020; cursor: pointer; user-select: none;
@@ -954,11 +959,12 @@
           <button class="menu-item" onclick="openManagePanel('staff')">👥 Сотрудники</button>
           <button class="menu-item" onclick="openStats('shift')">📈 Статистика</button>
           <button class="menu-item" onclick="openCheck('shift')">⚠ Проверка записей</button>
+          <button class="menu-item" onclick="openRestore()">📥 Восстановить отчёты</button>
           <button class="menu-item" onclick="openStorage()">💽 Хранилище</button>
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 25.12.2026, 17:00 · раздел «Хранилище»</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 11:30 · напоминание об отчёте, восстановление отчётов</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -969,6 +975,7 @@
   <div id="homeView">
    <div class="home-layout">
     <div class="home-main">
+    <div id="repReminder" class="rep-reminder" style="display:none;"></div>
     <div class="totals totals-3">
       <div class="total-card r">
         <div class="lbl">Общий расход<span class="m-x"> — все магазины</span></div>
@@ -1288,6 +1295,20 @@
     <div class="modal-actions" style="margin-top:14px;">
       <button type="button" class="btn btn-ghost" onclick="openStorage()">Обновить</button>
       <button type="button" class="btn btn-ghost" onclick="closeStorage()">Закрыть</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="restoreOverlay" onclick="if(event.target===this)closeRestore()">
+  <div class="modal" style="max-width:620px;">
+    <h2>📥 Восстановить отчёты</h2>
+    <div class="sub">Скопируйте отчёты из Telegram-группы и вставьте сюда — программа сама разложит их по часам</div>
+    <div class="field"><label>Куда сохранить</label><select id="restoreTarget" onchange="parseRestore()"></select></div>
+    <div class="field"><label>Текст из Telegram</label>
+      <textarea id="restoreText" rows="8" style="width:100%;font-size:14px;padding:10px;border-radius:10px;border:1px solid #dcd8cd;box-sizing:border-box;" placeholder="Вставьте сюда сообщения с отчётами (можно сразу много)" oninput="parseRestore()"></textarea></div>
+    <div id="restorePreview"></div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-ghost" onclick="closeRestore()">Закрыть</button>
+      <button type="button" class="btn btn-primary" id="restoreSaveBtn" onclick="saveRestore()" disabled>Сохранить</button>
     </div>
   </div>
 </div>
@@ -2078,6 +2099,7 @@ async function tgSendReports() {
   if (btn) { btn.disabled = true; btn.textContent = 'Отправляю…'; }
   try {
     const r = await tgCall('send', { texts: texts });
+    markTgSent();
     if (btn) { btn.textContent = 'Отправлено ✓'; btn.classList.add('done'); }
     showToast('📤 Отправлено в «' + (r.chat || 'группу') + '»: ' + r.sent + ' сообщ.');
     setTimeout(() => { if (btn) { btn.textContent = old; btn.classList.remove('done'); btn.disabled = false; } }, 2000);
@@ -2471,7 +2493,7 @@ async function saveHourlyReport() {
   const qty = totalSalesCount(data);
   const sum = sellersSummaryFrom(data);
   const sepArr = STAFF_LIST.filter(s => s.separate).map(s => ({ code: s.code, name: s.name, n: sepCount(data, s.code) }));
-  const rep = { time: time, qty: qty, counts: sellerCounts(data), sep: sepArr, sellers: sum.empty ? '' : sum.screen, copy: sum.empty ? '' : sum.copy };
+  const rep = { ts: Date.now(), time: time, qty: qty, counts: sellerCounts(data), sep: sepArr, sellers: sum.empty ? '' : sum.screen, copy: sum.empty ? '' : sum.copy };
   sepArr.forEach(x => {
     const lg = SEP_LEGACY[x.code];
     if (lg && lg.repField) rep[lg.repField] = x.n;
@@ -2480,6 +2502,7 @@ async function saveHourlyReport() {
   await saveReports();
   renderReports();
   renderSavedReports();
+  updateRepReminder();
   ['saveReportBtn'].forEach(id => {
     const btn = document.getElementById(id);
     if (!btn) return;
@@ -4714,6 +4737,142 @@ function openCheckItem(i) {
 }
 
 
+
+// ---------- напоминание об отчёте (без кнопок, только подсказка сверху) ----------
+const TG_SENT_KEY = 'makon_tg_sent_v1';
+function markTgSent() { try { localStorage.setItem(TG_SENT_KEY, String(Date.now())); } catch (e) {} updateRepReminder(); }
+function updateRepReminder() {
+  const el = document.getElementById('repReminder');
+  if (!el) return;
+  let html = '', cls = '';
+  try {
+    const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+    const last = reports.length ? reports[reports.length - 1] : null;
+    const lastTs = last ? (last.ts || 0) : 0;
+    const sent = +(localStorage.getItem(TG_SENT_KEY) || 0);
+    const sinceSent = (Date.now() - sent) / 60000;
+    if (sent && sinceSent >= 2 && sinceSent <= 90 && (!lastTs || lastTs < sent) && !(last && !last.ts && (() => { let d = nowMin - toMin(last.time); if (d < 0) d += 1440; return d <= sinceSent; })())) {
+      cls = 'sent';
+      html = '⚠ Отчёт ' + hhmm(new Date(sent)) + ' отправлен в группу, но не сохранён<small>Статистика → «💾 Сохранить отчёт»</small>';
+    } else if (nowMin >= 10 * 60 && nowMin < 23 * 60) {
+      const sales = totalSalesCount(data) + STAFF_LIST.filter(x => x.separate).reduce((a, x) => a + sepCount(data, x.code), 0);
+      if (last) {
+        let d = nowMin - toMin(last.time); if (d < 0) d += 1440;
+        if (d >= 60) html = '⏰ Пора отчёт — последний сохранён в ' + last.time + ' (' + (d >= 120 ? Math.floor(d / 60) + ' ч ' + (d % 60) + ' мин' : d + ' мин') + ' назад)';
+      } else if (sales > 0) html = '⏰ Пора отчёт — в этой смене ещё нет сохранённых отчётов';
+    }
+  } catch (e) { html = ''; }
+  el.className = 'rep-reminder' + (cls ? ' ' + cls : '');
+  el.innerHTML = html;
+  el.style.display = html ? '' : 'none';
+}
+setInterval(updateRepReminder, 30000);
+setTimeout(updateRepReminder, 1500);
+
+// ---------- восстановление отчётов из текста Telegram ----------
+let _restoreParsed = [];
+function openRestore() {
+  closeMenu();
+  const sel = document.getElementById('restoreTarget');
+  let opts = '<option value="cur">Текущая смена</option>';
+  for (let i = history.length - 1; i >= Math.max(0, history.length - 7); i--) opts += '<option value="' + i + '">' + esc(history[i].label) + ' (история)</option>';
+  sel.innerHTML = opts;
+  document.getElementById('restoreText').value = '';
+  parseRestore();
+  document.getElementById('restoreOverlay').classList.add('open');
+}
+function closeRestore() { document.getElementById('restoreOverlay').classList.remove('open'); }
+function restoreNameMap() {
+  const m = [];
+  const add = (code, name) => { if (code && name) m.push({ code: code, key: String(name).toLowerCase().replace(/\s+/g, ' ').trim() }); };
+  STAFF_LIST.forEach(x => add(x.code, x.name));
+  try { Object.keys(SELLER_NAMES).forEach(k => add(k, SELLER_NAMES[k])); } catch (e) {}
+  try { Object.keys(DEFAULT_SELLER_NAMES).forEach(k => add(k, DEFAULT_SELLER_NAMES[k])); } catch (e) {}
+  return m;
+}
+function restoreCode(name, map) {
+  const k = name.toLowerCase().replace(/\s+/g, ' ').trim();
+  let f = map.find(x => x.key === k);
+  if (!f) { const w = k.split(' ')[0]; f = map.find(x => x.key.split(' ')[0] === w); }
+  if (!f && /^[a-zа-я]{1,2}$/i.test(k)) f = map.find(x => x.code.toLowerCase() === k);
+  return f ? f.code : null;
+}
+function restoreTargetReports() {
+  const v = document.getElementById('restoreTarget').value;
+  return v === 'cur' ? reports : ((history[+v] && history[+v].reports) || []);
+}
+function parseRestore() {
+  const text = document.getElementById('restoreText').value || '';
+  const map = restoreNameMap();
+  const msgs = []; let cur = null, inYday = false;
+  const unknown = new Set();
+  text.split(/\r?\n/).forEach(raw => {
+    let line = raw.trim();
+    if (!line) return;
+    // заголовок сообщения: «Имя, [24.12.2026 13:15]», «[24.12.26, 13:15] Имя: …» или просто «13:15»
+    const br = /\[(?:[^\]]*?[\s,])?(\d{1,2}):(\d{2})(?::\d{2})?\s*\]/.exec(line);
+    const solo = /^(\d{1,2}):(\d{2})$/.exec(line);
+    const hm = br || solo;
+    if (hm) {
+      cur = { time: String(+hm[1]).padStart(2, '0') + ':' + hm[2], counts: {} }; msgs.push(cur); inYday = false;
+      line = br ? line.slice(br.index + br[0].length).replace(/^[^:]{0,40}:\s*/, '').trim() : '';
+      if (!line) return;
+    }
+    if (/^вчера/i.test(line) || /^[—–-]\s*[—–-]\s*[—–-]/.test(line)) { inYday = true; return; }
+    const cnt = /^(.+?)\s*[-–—]\s*(\d+)\s*(?:та|шт)?(?=[\s(▲▼●]|$)/i.exec(line);
+    if (!cnt || inYday || !cur) return;
+    const name = cnt[1].replace(/^[^\wа-яё]+/i, '').trim();
+    if (/^общий/i.test(name)) return;
+    const code = restoreCode(name, map);
+    if (!code) { unknown.add(name); return; }
+    cur.counts[code] = +cnt[2];
+  });
+  // сообщения в пределах 5 минут — один отчёт
+  const groups = [];
+  msgs.filter(m => Object.keys(m.counts).length).forEach(m => {
+    const g = groups.find(x => { let d = Math.abs(toMin(x.time) - toMin(m.time)); if (d > 720) d = 1440 - d; return d <= 5; });
+    if (g) Object.assign(g.counts, m.counts); else groups.push({ time: m.time, counts: Object.assign({}, m.counts) });
+  });
+  const existing = restoreTargetReports();
+  groups.forEach(g => {
+    g.dup = existing.some(r => { let d = Math.abs(toMin(r.time) - toMin(g.time)); if (d > 720) d = 1440 - d; return d <= 3; });
+  });
+  _restoreParsed = groups;
+  const box = document.getElementById('restorePreview'), btn = document.getElementById('restoreSaveBtn');
+  const fresh = groups.filter(g => !g.dup);
+  if (!text.trim()) { box.innerHTML = ''; btn.disabled = true; btn.textContent = 'Сохранить'; return; }
+  if (!groups.length) { box.innerHTML = '<div class="st-note">Не нашёл отчётов. Нужны строки со временем (например «[24.12.2026 13:15]») и строки «Имя - 3та».</div>'; btn.disabled = true; btn.textContent = 'Сохранить'; return; }
+  const nm = c => (SELLER_NAMES[c] || c);
+  box.innerHTML = '<div class="saved-reps" style="display:block;">' + groups.map(g =>
+    '<div style="padding:7px 10px;border-bottom:1px solid #eee;' + (g.dup ? 'opacity:.5;' : '') + '"><b>' + g.time + '</b> — ' +
+    Object.keys(g.counts).map(c => esc(nm(c)) + ' ' + g.counts[c]).join(', ') +
+    ' · всего ' + Object.values(g.counts).reduce((a, b) => a + b, 0) + (g.dup ? ' <i>(уже есть — пропущу)</i>' : '') + '</div>').join('') + '</div>' +
+    (unknown.size ? '<div class="st-note" style="color:#b06f00;">Не узнал имена: ' + esc([...unknown].join(', ')) + ' — эти строки пропущены.</div>' : '');
+  btn.disabled = !fresh.length;
+  btn.textContent = fresh.length ? 'Сохранить ' + fresh.length + ' отч.' : 'Нечего сохранять';
+}
+async function saveRestore() {
+  const fresh = _restoreParsed.filter(g => !g.dup);
+  if (!fresh.length) return;
+  const v = document.getElementById('restoreTarget').value;
+  const mk = g => {
+    // только те, кто есть в тексте: отсутствующих не записываем нулями
+    const sep = STAFF_LIST.filter(s => s.separate && g.counts[s.code] != null).map(s => ({ code: s.code, name: s.name, n: g.counts[s.code] }));
+    const counts = {};
+    Object.keys(g.counts).forEach(c => { if (!sep.find(x => x.code === c)) counts[c] = g.counts[c]; });
+    const r = { time: g.time, qty: Object.values(counts).reduce((a, b) => a + b, 0), counts: counts, sep: sep, sellers: '', copy: '', restored: true };
+    sep.forEach(x => { const lg = SEP_LEGACY[x.code]; if (lg && lg.repField) r[lg.repField] = x.n; });
+    return r;
+  };
+  const sortKey = r => { const m = toMin(r.time); return m < 360 ? m + 1440 : m; };
+  const arr = restoreTargetReports().concat(fresh.map(mk));
+  arr.sort((a, b) => sortKey(a) - sortKey(b));
+  if (v === 'cur') { reports.length = 0; arr.forEach(r => reports.push(r)); await saveReports(); renderReports(); renderSavedReports(); }
+  else { history[+v].reports = arr; await saveHistory(); }
+  showToast('📥 Сохранено отчётов: ' + fresh.length);
+  updateRepReminder();
+  parseRestore();
+}
 // ---------- хранилище: место в браузере и на сервере ----------
 const LOCAL_QUOTA = 5 * 1024 * 1024;     // Safari: ~5 МБ на сайт
 const SERVER_QUOTA = 500 * 1024 * 1024;  // Supabase Free: 500 МБ
@@ -5279,6 +5438,7 @@ async function tgSendStatsImage() {
   show('📤 Отправляю в Telegram…', true);
   try {
     const r = await tgCall('photo', { image: _statsCanvas.toDataURL('image/png'), type: 'image/png' });
+    markTgSent();
     show('📤 Отправлено в «' + (r.chat || 'группу') + '» ✓', true);
   } catch (e) { show('Telegram: не отправилось — ' + e.message, false); }
 }
