@@ -2025,7 +2025,7 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 14:15 · категории вчера</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 15:25 · без двойных отчётов</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -2889,6 +2889,25 @@ async function load() {
     try { const res = await window.storage.get(REPORTS_KEY); if (res && res.value) rraw = res.value; } catch (e) {}
   }
   try { if (rraw) reports = JSON.parse(rraw); } catch (e) { reports = []; }
+  // повторные сохранения (в течение 5 минут) — оставляем только последнее
+  try {
+    const nr = dedupeReports(reports);
+    if (nr.length !== reports.length) { reports = nr; setTimeout(() => saveReports(), 0); }
+    let hch = false;
+    history.forEach(d => { if (d && Array.isArray(d.reports)) { const x = dedupeReports(d.reports); if (x.length !== d.reports.length) { d.reports = x; hch = true; } } });
+    if (hch) setTimeout(() => saveHistory(), 0);
+  } catch (e) {}
+}
+// два отчёта подряд с разницей 0–4 минуты — это один и тот же отчёт: оставляем более поздний
+function reportsSame(a, b) {
+  if (!a || !b) return false;
+  const x = toMin(a.time), y = toMin(b.time);
+  return x != null && y != null && y - x >= 0 && y - x <= 4;
+}
+function dedupeReports(list) {
+  const out = [];
+  (list || []).forEach(r => { if (out.length && reportsSame(out[out.length - 1], r)) out[out.length - 1] = r; else out.push(r); });
+  return out;
 }
 
 async function saveReports() {
@@ -3686,7 +3705,8 @@ async function saveHourlyReport() {
     const lg = SEP_LEGACY[x.code];
     if (lg && lg.repField) rep[lg.repField] = x.n;
   });
-  reports.push(rep);
+  if (reports.length && reportsSame(reports[reports.length - 1], rep)) reports[reports.length - 1] = rep;   // повтор — заменяем
+  else reports.push(rep);
   await saveReports();
   renderReports();
   renderSavedReports();
