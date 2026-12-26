@@ -3,6 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script>
+// тема: применяем до отрисовки, чтобы не было белой вспышки
+(function () {
+  function apply() {
+    var t = 'auto'; try { t = localStorage.getItem('makon_theme_v1') || 'auto'; } catch (e) {}
+    var dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  }
+  window.applyTheme = apply; apply();
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', apply); } catch (e) {}
+})();
+</script>
 <link rel="apple-touch-icon" sizes="180x180" href="https://juraboyzxc.github.io/JoraMM/makon-icon-180.png">
 <link rel="icon" type="image/png" sizes="512x512" href="https://juraboyzxc.github.io/JoraMM/makon-icon-512.png">
 <title>Makon Mobile — Накладные</title>
@@ -28,6 +40,12 @@
     --accent: #b08d2f;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* ночная тема: мягкая инверсия всей страницы, картинки и холсты возвращаем как есть */
+  html[data-theme="dark"] { filter: invert(0.9) hue-rotate(180deg); background: #e9e6dd; color-scheme: light; }
+  html[data-theme="dark"] img, html[data-theme="dark"] canvas, html[data-theme="dark"] video,
+  html[data-theme="dark"] .no-invert { filter: invert(1) hue-rotate(180deg); }
+  html[data-theme="dark"] .overlay { background: rgba(245,245,245,.6); }
+  @media print { html[data-theme="dark"] { filter: none; } html[data-theme="dark"] img, html[data-theme="dark"] canvas { filter: none; } }
   body {
     font-family: "Segoe UI", system-ui, sans-serif;
     background-color: #e9e6dd;
@@ -969,10 +987,11 @@
           <button class="menu-item" onclick="openRestore()">📥 Восстановить отчёты</button>
           <button class="menu-item" onclick="openPosImport()">📄 Модели из PDF (POS)</button>
           <button class="menu-item" onclick="openStorage()">💽 Хранилище</button>
+          <button class="menu-item" onclick="openSettings()">⚙ Настройки</button>
           <button class="menu-item" onclick="closeMenu(); openTgSettings()">📤 Telegram-группа</button>
           <button class="menu-item" onclick="cloudMenu()">☁ Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 13:05 · главная уже, отступы по краям</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 13:20 · ночная тема, раздел «Настройки»</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()">Выход</button>
@@ -1338,6 +1357,23 @@
       </div>
     <div class="modal-actions" style="margin-top:14px;">
       <button type="button" class="btn btn-ghost" onclick="closeCalc()">Закрыть</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()">
+  <div class="modal" style="max-width:460px;">
+    <h2>⚙ Настройки</h2>
+    <div class="sub">Настройки этого устройства</div>
+    <div class="field"><label>Тема</label>
+      <div class="calc-modes" id="themeModes">
+        <button type="button" class="calc-mode" data-t="auto" onclick="setTheme('auto')">🌓 Авто</button>
+        <button type="button" class="calc-mode" data-t="light" onclick="setTheme('light')">☀️ Светлая</button>
+        <button type="button" class="calc-mode" data-t="dark" onclick="setTheme('dark')">🌙 Тёмная</button>
+      </div>
+      <div class="st-note" style="margin-top:6px;">«Авто» — как на Mac / iPhone: темнеет, когда система переходит в тёмный режим.</div>
+    </div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-ghost" onclick="closeSettings()">Закрыть</button>
     </div>
   </div>
 </div>
@@ -5121,6 +5157,12 @@ function posBarHtml(stores, pos) {
 }
 function openCalc() { closeMenu(); document.getElementById('calcOverlay').classList.add('open'); setTimeout(() => { const i = document.getElementById('calcInput'); if (i) i.focus(); }, 50); }
 function closeCalc() { document.getElementById('calcOverlay').classList.remove('open'); }
+// ---------- настройки: тема ----------
+function themeValue() { try { return localStorage.getItem('makon_theme_v1') || 'auto'; } catch (e) { return 'auto'; } }
+function renderThemeModes() { document.querySelectorAll('#themeModes .calc-mode').forEach(b => b.classList.toggle('active', b.dataset.t === themeValue())); }
+function setTheme(t) { try { localStorage.setItem('makon_theme_v1', t); } catch (e) {} if (window.applyTheme) applyTheme(); renderThemeModes(); }
+function openSettings() { closeMenu(); renderThemeModes(); document.getElementById('settingsOverlay').classList.add('open'); }
+function closeSettings() { document.getElementById('settingsOverlay').classList.remove('open'); }
 // ---------- хранилище: место в браузере и на сервере ----------
 const LOCAL_QUOTA = 5 * 1024 * 1024;     // Safari: ~5 МБ на сайт
 const SERVER_QUOTA = 500 * 1024 * 1024;  // Supabase Free: 500 МБ
