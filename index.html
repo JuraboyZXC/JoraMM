@@ -2025,7 +2025,7 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 14:00 · поиск: смена и цвета</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 14:15 · категории вчера</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -3680,6 +3680,8 @@ async function saveHourlyReport() {
   const sum = sellersSummaryFrom(data);
   const sepArr = STAFF_LIST.filter(s => s.separate).map(s => ({ code: s.code, name: s.name, n: sepCount(data, s.code) }));
   const rep = { ts: Date.now(), time: time, qty: qty, counts: sellerCounts(data), sep: sepArr, sellers: sum.empty ? '' : sum.screen, copy: sum.empty ? '' : sum.copy };
+  // категории на этот момент — чтобы завтра на картинке было «вчера в это время» и по категориям
+  try { const cc = {}; statsPeriodData('shift').cats.forEach(c => { cc[c.cat.key] = c.n; }); rep.cats = cc; } catch (e) {}
   sepArr.forEach(x => {
     const lg = SEP_LEGACY[x.code];
     if (lg && lg.repField) rep[lg.repField] = x.n;
@@ -6658,6 +6660,20 @@ function fitText(ctx, t, maxW) {
   return t + '…';
 }
 
+// категории «вчера в это время»: из сохранённого отчёта (±YDAY_WINDOW мин), если в нём есть категории
+function ydayCatsAt(yd, nowMin) {
+  if (!yd || !yd.day) return null;
+  let best = null, bd = Infinity;
+  (yd.day.reports || []).forEach(r => {
+    if (!r.cats) return;
+    const m = toMin(r.time); if (m == null) return;
+    const d = Math.abs(m - nowMin);
+    if (d <= YDAY_WINDOW && d < bd) { best = r; bd = d; }
+  });
+  if (!best) return null;
+  return CATEGORIES.concat([CAT_OTHER]).map(c => ({ cat: c, n: best.cats[c.key] || 0 })).sort((a, b) => b.n - a.n);
+}
+
 function drawStatsImage() {
   const periods = ['shift'].map(statsPeriodData);
   // правая колонка: вчера в это время (только количество по продавцам — сумм и категорий в отчётах нет)
@@ -6665,7 +6681,7 @@ function drawStatsImage() {
   if (_yd) {
     const rows = Object.keys(_yd.counts).filter(k => (_yd.counts[k] || 0) > 0).map(k => ({ code: k, n: _yd.counts[k], sum: null })).sort((a, b) => b.n - a.n);
     periods.push({ yday: true, ok: !!_yd.time, title: 'Вчера', sub: _yd.time ? 'в ' + _yd.time + ' · ' + _yd.day.label : 'в это время отчёта нет',
-      total: rows.reduce((a, r) => a + r.n, 0), sum: null, rows: rows, cats: null });
+      total: rows.reduce((a, r) => a + r.n, 0), sum: null, rows: rows, cats: ydayCatsAt(_yd, toMin(hhmm(_now0))) });
   }
   const F = '-apple-system, "Segoe UI", system-ui, sans-serif';
   const PAD = 28, GAP = 18, COLW = 640, ROWH = 66, HEAD = 78, COLHEAD = 132, FOOT = 0;
@@ -6731,6 +6747,7 @@ function drawStatsImage() {
       const ctot = p.cats ? (p.cats.reduce((a, r) => a + r.n, 0) || 1) : 1, cmax = (p.cats && p.cats.length && p.cats[0].n) || 1;
       if (!p.cats) {
         ctx.fillStyle = '#9a978e'; ctx.font = '600 15px ' + F; ctx.fillText('Нет данных о категориях', x + 18, cy + 70);
+        if (p.yday) { ctx.font = '500 13px ' + F; ctx.fillText('Категории сохраняются в отчётах с 26 декабря —', x + 18, cy + 98); ctx.fillText('со следующего дня здесь будет «вчера в это время».', x + 18, cy + 118); }
       } else if (!p.cats.some(r => r.n)) {
         ctx.fillStyle = '#6b6a63'; ctx.font = '600 14px ' + F; ctx.fillText('Пока нет продаж', x + 18, cy + 70);
       } else p.cats.forEach((r, i) => {
