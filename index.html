@@ -1337,6 +1337,7 @@ html.rd :is(#storeView, #historyView) .seller-letter {
   display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; margin-right: 4px;
   background: color-mix(in srgb, var(--c, #1f6feb) 14%, var(--rd-surface)); color: var(--c, #1f6feb) !important; font-size: 11.5px;
 }
+html.rd :is(#storeView, #historyView) .seller-letter { width: auto; min-width: 22px; padding: 0 4px; border-radius: 11px; }
 html.rd #storeView tr.boundary td { border-bottom: 3px solid var(--rd-border-2) !important; }
 
 /* ---------- окна (формы) ---------- */
@@ -1438,7 +1439,7 @@ html.rd body:has(#historyView:not(.hidden)) .wrap { max-width: 1040px; }
   html.rd #storeView .controls .m-rows-toggle { grid-column: 1 / -1 !important; }
   html.rd :is(#storeView, #historyView) .invoice th:nth-child(1) { width: 50px !important; }
   html.rd :is(#storeView, #historyView) .invoice td:nth-child(2), html.rd :is(#storeView, #historyView) .invoice th:nth-child(2) { padding-left: 8px !important; }
-  html.rd :is(#storeView, #historyView) .seller-letter { width: 18px; height: 18px; font-size: 10px; margin-right: 2px; }
+  html.rd :is(#storeView, #historyView) .seller-letter { width: auto; min-width: 18px; height: 18px; padding: 0 2px; font-size: 10px; margin-right: 1px; }
   html.rd :is(#storeView, #historyView) .invoice-title { padding: 12px 14px !important; font-size: 14px !important; }
 }
 /* ---------- накладная: срочные, найденные строки, кнопка пустых строк ---------- */
@@ -2026,7 +2027,7 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 26.12.2026, 19:40 · снег как настоящий</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 27.12.2026, 19:25 · BE и JA двумя буквами</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -2625,10 +2626,12 @@ const RD_ICONS = {
   trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>'
 };
 function rdIc(n) { return '<svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true">' + (RD_ICONS[n] || '') + '</svg>'; }
-const RD_COLORS = { E: '#0f9b8e', J: '#7c4ddb', Q: '#d98300', B: '#1f6feb', N: '#e0457b', S: '#12a150', A: '#c2410c' };
+const RD_COLORS = { E: '#0f9b8e', J: '#7c4ddb', Q: '#d98300', B: '#1f6feb', N: '#e0457b', S: '#12a150', A: '#c2410c', BE: '#0891b2', JA: '#be185d' };
 const RD_PALETTE = ['#1f6feb', '#0f9b8e', '#7c4ddb', '#d98300', '#e0457b', '#12a150', '#c2410c', '#2b8bd8'];
 function rdColor(k) {
-  k = String(k || '').trim().charAt(0).toUpperCase();
+  k = String(k || '').trim().toUpperCase();
+  if (RD_COLORS[k]) return RD_COLORS[k];   // двухбуквенные коды (BE, JA) — своим цветом
+  k = k.charAt(0);
   if (RD_COLORS[k]) return RD_COLORS[k];
   let h = 0; for (const ch of k) h += ch.charCodeAt(0);
   return RD_PALETTE[h % RD_PALETTE.length];
@@ -3230,7 +3233,7 @@ function renderSellers() {
     if (!st) return;
     st.sheets.forEach(sh => {
       sh.rashod.forEach(e => {
-        const s = (e.seller || '').trim();
+        const s = (e.seller || '').trim().toUpperCase();
         if (!s) return;
         counts[s] = (counts[s] || 0) + 1;
       });
@@ -4331,7 +4334,7 @@ function openHistoryDay(index) {
         const q = entry && entry.qty != null ? entry.qty : '';
         const p = entry && entry.price != null ? fmt(entry.price) + '$' : '';
         const src = entry && entry.source ? esc(entry.source) : '';
-        const sl = entry && entry.seller ? '<b class="seller-letter" style="--c:' + rdColor(entry.seller) + '">' + esc(entry.seller.trim().charAt(0).toUpperCase()) + '</b> ' : '';
+        const sl = entry && entry.seller ? '<b class="seller-letter" style="--c:' + rdColor(entry.seller) + '">' + esc(printSellerLetter(entry.seller)) + '</b> ' : '';
         const pr = entry ? profitHtml(entry) : '';
         const em = entry && entry.expense ? '<span class="expense-mark">−' + fmt(entry.expense) + '$</span>' : '';
         const ucls = entry && entry.urgent ? ' urgent' : '';
@@ -4396,7 +4399,7 @@ function renderStore() {
     const cQty   = entry && entry.qty != null ? entry.qty : '';
     const cPrice = entry && entry.price != null ? fmt(entry.price) + '$' : '';
     const cSrc   = entry && entry.source ? esc(entry.source) : '';
-    const sLetter = entry && entry.seller ? '<b class="seller-letter" style="--c:' + rdColor(entry.seller) + '">' + esc(entry.seller.trim().charAt(0).toUpperCase()) + '</b> ' : '';
+    const sLetter = entry && entry.seller ? '<b class="seller-letter" style="--c:' + rdColor(entry.seller) + '">' + esc(printSellerLetter(entry.seller)) + '</b> ' : '';
     const profit = entry ? profitHtml(entry) : '';
     const expMark = entry && entry.expense ? '<span class="expense-mark">−' + fmt(entry.expense) + '$</span>' : '';
 
@@ -4576,11 +4579,12 @@ function changeSheet(dir) {
 // ---------- print ----------
 const MONTHS_UZ = ['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
 
-// в поле печати на принтере печатается исходная буква продавца (без подмены A -> J)
+// метка продавца в накладной и на печати: код из списка сотрудников целиком (BE, JA),
+// иначе — первая буква, как записано (без подмены A -> J)
 function printSellerLetter(raw) {
-  const s = (raw || '').trim();
+  const s = String(raw || '').trim().toUpperCase();
   if (!s) return '';
-  return s.charAt(0).toUpperCase();
+  return s.length <= 3 && SELLER_NAMES[s] ? s : s.charAt(0);
 }
 
 function buildSheetRows(s) {
@@ -4594,7 +4598,7 @@ function buildSheetRows(s) {
     const p = entry && entry.price != null ? fmt(entry.price) + '$' : '';
     const src = entry && entry.source ? esc(entry.source) : '';
     const psl = entry && entry.seller ? printSellerLetter(entry.seller) : '';
-    const sl = psl ? '<b class="pseller">' + esc(psl) + '</b> ' : '';
+    const sl = psl ? '<b class="pseller' + (psl.length > 1 ? ' p2' : '') + '">' + esc(psl) + '</b> ' : '';
     rows += '<tr><td class="n">' + sl + r + '</td><td>' + m + '</td><td>' + q + '</td><td>' + p + '</td><td>' + src + '</td></tr>';
   }
   return rows;
@@ -4633,6 +4637,7 @@ const PRINT_CSS =
       '.c-n { width: 50px; } .c-q { width: 70px; } .c-p { width: 95px; } .c-s { width: 150px; }' +
       'td.n { white-space: nowrap; }' +
       'td.n .pseller { font-size: 16px; font-weight: 900; }' +
+      'td.n .pseller.p2 { font-size: 14px; }' +
       'td.n { width: 36px; }' +
       '@page { size: A4 portrait; margin: 8mm; }';
 function printDocument(pages, title) {
