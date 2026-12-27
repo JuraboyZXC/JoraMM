@@ -2027,7 +2027,7 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 27.12.2026, 19:25 · BE и JA двумя буквами</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 27.12.2026, 20:10 · печать принятых телефонов</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -2257,7 +2257,7 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
 
     <div class="modal-actions" style="margin-top:14px;">
       <button type="button" class="btn btn-ghost" onclick="closeExpenses()">Закрыть</button>
-      <button type="button" class="btn btn-print rdi rdi-print" onclick="printExpenses(expenses, new Date())">Печать</button>
+      <button type="button" class="btn btn-print rdi rdi-print" onclick="printExpenses(expenses, new Date(), recvCollect(data, STORE_NAMES).device)">Печать</button>
     </div>
   </div>
 </div>
@@ -5271,15 +5271,31 @@ function renderHistExpenses(day) {
   if (!exp || !exp.items || !exp.items.length) { wrap.innerHTML = ''; return; }
   wrap.innerHTML =
     '<div class="rating-section-title" style="margin-top:20px;">Расходы продавцов — ' + fmt(expTotal(exp)) + '$' +
-      '<button class="copy-btn" onclick="printExpenses(history[window._histIndex].expenses, new Date(history[window._histIndex].date))">🖨 Печать</button>' +
+      '<button class="copy-btn" onclick="printHistExpenses()">🖨 Печать</button>' +
     '</div>' + expSummaryHtml(exp) +
     '<div class="exp-list" style="margin-top:8px;margin-bottom:20px;">' + expListHtml(exp, false) + '</div>';
 }
 
 // печать на отдельном листе A4
-function printExpenses(exp, dt) {
+// название без IMEI — сам IMEI показывается отдельно
+function recvName(x) {
+  return x.imei ? x.model.replace(new RegExp('(^|[\\s\\/(])' + x.imei + '(?=$|[\\s,.;)\\/])'), '$1').replace(/\s+/g, ' ').trim() : x.model;
+}
+// принятые телефоны для листа расходов: модель, IMEI, магазин, цена
+function recvPrintHtml(list) {
+  if (!list || !list.length) return '';
+  return '<div class="subname" style="font-weight:700;font-size:16px;margin:18px 0 6px;">Принятые телефоны — ' + list.length + ' шт</div>' +
+    '<table><thead><tr><th style="width:7%">№</th><th>Модель</th><th style="width:20%">IMEI</th><th style="width:24%">Магазин</th><th style="width:14%">Цена</th></tr></thead><tbody>' +
+    list.map((x, i) => '<tr><td>' + (i + 1) + '</td><td style="text-align:left">' + esc(recvName(x)) + '</td><td><b>' + esc(x.imei || '—') + '</b></td><td style="text-align:left">' + esc(x.store) + '</td><td>' + fmt(x.sum) + '$</td></tr>').join('') +
+    '<tr><td colspan="4" style="text-align:left"><b>ИТОГО</b></td><td><b>' + fmt(recvSum(list)) + '$</b></td></tr></tbody></table>';
+}
+function printHistExpenses() {
+  const day = history[window._histIndex]; if (!day) return;
+  printExpenses(day.expenses, new Date(day.date), recvCollect(day.stores, storeKeysOf(day.stores)).device);
+}
+function printExpenses(exp, dt, recv) {
   const items = (exp && exp.items) || [];
-  if (!items.length) { alert('Нет расходов для печати.'); return; }
+  if (!items.length && !(recv && recv.length)) { alert('Нет расходов и принятых телефонов для печати.'); return; }
   const by = {}, order = [];
   items.forEach(x => {
     const k = x.code || x.name;
@@ -5308,8 +5324,8 @@ function printExpenses(exp, dt) {
   const page = '<section class="page"><div class="fit">' +
     '<div class="logo">Makon Mobile</div>' +
     '<div class="dateline">' + dateLine + '</div>' +
-    '<div class="subname" style="font-weight:700;font-size:16px;margin:6px 0 6px;">Расходы продавцов (Bonus / Service / Moxitto)</div>' +
-    sum +
+    (items.length ? '<div class="subname" style="font-weight:700;font-size:16px;margin:6px 0 6px;">Расходы продавцов (Bonus / Service / Moxitto)</div>' + sum : '') +
+    recvPrintHtml(recv) +
   '</div></section>';
   printDocument(page, 'Расходы продавцов — ' + dayLabel(dt));
 }
