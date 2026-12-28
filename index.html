@@ -2027,7 +2027,7 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 27.12.2026, 20:10 · печать принятых телефонов</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 28.12.2026, 11:35 · снег чувствует курсор</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -6549,6 +6549,66 @@ const Snow = (function () {
     }
   }
 
+  // ---------- курсор / палец: раздвигает сугроб и поднимает снежную пыль ----------
+  let dust = [], ptr = null, gust = 0;
+  function puff(x, y, vx, vy, n) {
+    for (let k = 0; k < n && dust.length < 260; k++) {
+      dust.push({ x: x + (Math.random() - 0.5) * 12, y: y - Math.random() * 4,
+        vx: vx * (0.25 + Math.random() * 0.6) + (Math.random() - 0.5) * 1.6, vy: vy - 0.5 - Math.random() * 1.9,
+        r: 0.7 + Math.random() * 1.5, a: 0.75 + Math.random() * 0.25, v: 0 });
+    }
+  }
+  function plow(L, lx, up, dir, vx, vy) {   // lx — вдоль сугроба, up — высота курсора над опорой
+    const R = 12, h = L.h, n = h.length, c = lx / BIN, rb = R / BIN;
+    const i0 = Math.max(0, Math.ceil(c - rb)), i1 = Math.min(n - 1, Math.floor(c + rb));
+    let cut = 0;
+    for (let i = i0; i <= i1; i++) {
+      const dx = (i - c) * BIN, floor = Math.max(0, up - L.s[i] - Math.sqrt(Math.max(0, R * R - dx * dx)));
+      if (h[i] > floor) { const m = (h[i] - floor) * 0.7; h[i] -= m; cut += m; }
+    }
+    if (cut < 0.4) return;
+    // часть снега сдвигается валиком вперёд и в стороны, остальное взлетает пылью
+    const keep = cut * 0.6, fwd = dir ? 0.8 : 0.5, W2 = 7;
+    const side = (from, sg, vol) => { for (let k = 0; k < W2; k++) { const i = from + sg * k; if (i < 0 || i >= n) continue; h[i] = Math.min(L.maxH, h[i] + vol * (W2 - k) / (W2 * (W2 + 1) / 2)); } };
+    side(i1 + 1, 1, keep * (dir >= 0 ? fwd : 1 - fwd)); side(i0 - 1, -1, keep * (dir >= 0 ? 1 - fwd : fwd));
+    puff(L.rect.left + lx, L.rect.top - L.s[Math.min(n - 1, Math.max(0, Math.round(c)))] - Math.max(1, Math.min(up, L.maxH)), vx, vy, Math.min(7, 1 + Math.round(cut * 0.25)));
+  }
+  function onPointer(e) {
+    if (!cv) return;
+    const x = e.clientX, y = e.clientY, now = performance.now();
+    const p = ptr && now - ptr.t < 120 && e.type === 'pointermove' ? ptr : { x: x, y: y, t: now - 16 };
+    const dx = x - p.x, dy = y - p.y, k = 16.7 / Math.max(8, now - p.t);
+    const vx = Math.max(-5, Math.min(5, dx * k * 0.35)), vy = Math.max(-2.5, Math.min(2.5, dy * k * 0.2));
+    ptr = { x: x, y: y, t: now, vx: vx, vy: vy }; gust = 1;
+    if (document.querySelector('.overlay.open')) return;   // открыто окно — сугробы под ним не трогаем
+    const steps = Math.min(60, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 5)));
+    LEDGES.forEach(L => {
+      const r = L.rect; if (!r || !L.h) return;
+      for (let q = 1; q <= steps; q++) {
+        const lx = p.x + dx * q / steps - r.left, up = r.top - (p.y + dy * q / steps);
+        if (lx < -4 || lx > r.width + 4 || up < -9 || up > L.maxH + 14) continue;
+        plow(L, lx, up, Math.abs(dx) > 1 ? Math.sign(dx) : 0, vx, vy);
+      }
+    });
+  }
+  function drawDust(spr, dt) {
+    for (let i = dust.length - 1; i >= 0; i--) {
+      const d = dust[i], py = d.y;
+      d.vy += 0.085 * dt; d.vx *= Math.pow(0.965, dt); d.vy *= Math.pow(0.985, dt);
+      d.x += d.vx * dt; d.y += d.vy * dt; d.a -= 0.009 * dt;
+      let gone = d.a <= 0 || d.y > H + 8;
+      if (!gone && d.vy > 0) for (const L of LEDGES) {
+        const r = L.rect; if (!r || d.x < r.left || d.x > r.right) continue;
+        const j = Math.min(L.n - 1, Math.max(0, Math.round((d.x - r.left) / BIN))), surf = r.top - (L.s[j] + L.h[j]);
+        if (d.y >= surf && py <= surf + 1.5) { deposit(L, d.x - r.left, d.r * d.r * 2.2); gone = true; break; }
+      }
+      if (gone) { dust.splice(i, 1); continue; }
+      const sp = spr[Math.min(SPR_N - 1, Math.max(0, Math.round((d.r - 0.7) / 2.7 * (SPR_N - 1))))];
+      ctx.globalAlpha = Math.min(1, d.a * 1.4); ctx.drawImage(sp.c, d.x - sp.s / 2, d.y - sp.s / 2, sp.s, sp.s);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // ---------- кадр ----------
   function frame(t) {
     raf = requestAnimationFrame(frame);
@@ -6572,6 +6632,10 @@ const Snow = (function () {
       const f = flakes[i];
       f.ph += f.phs * dt; f.py = f.y;
       f.y += f.vy * dt; f.x += (wv * (0.35 + f.z) + Math.sin(f.ph) * f.sway * 0.55) * dt;
+      if (gust > 0.05 && ptr) {   // летящие рядом снежинки увлекает за курсором
+        const gx = f.x - ptr.x, gy = f.y - ptr.y, q = gx * gx + gy * gy;
+        if (q < 4900) { const w = (1 - q / 4900) * gust * 0.55; f.x += ptr.vx * w * dt; f.y += Math.max(-f.vy, ptr.vy * w) * dt; }
+      }
       let landed = false;
       if (f.z > 0.5) for (const L of LEDGES) {
         const r = L.rect; if (!r || f.x < r.left || f.x > r.right) continue;
@@ -6589,6 +6653,8 @@ const Snow = (function () {
       ctx.globalAlpha = f.a; ctx.drawImage(sp.c, f.x - sp.s / 2, f.y - sp.s / 2, sp.s, sp.s);
     }
     ctx.globalAlpha = 1;
+    gust *= Math.pow(0.93, dt);
+    drawDust(spr, dt);
     LEDGES.forEach(L => { if (!L.rect) return; physics(L, dt); drawPile(L, t, dt); });
     if (t - saveT > 3000) { saveT = t; savePiles(); }
   }
@@ -6607,11 +6673,13 @@ const Snow = (function () {
     document.body.appendChild(cv); ctx = cv.getContext('2d');
     const saved = loadSaved(); LEDGES.forEach(L => { L.restore = saved[L.key] || null; });
     flakes = []; resize();
+    window.addEventListener('pointermove', onPointer, { passive: true }); window.addEventListener('pointerdown', onPointer, { passive: true });
     window.addEventListener('resize', resize); last = 0; raf = requestAnimationFrame(frame);
   }
   function stop() {
     if (!cv) return;
     cancelAnimationFrame(raf); window.removeEventListener('resize', resize);
+    window.removeEventListener('pointermove', onPointer); window.removeEventListener('pointerdown', onPointer); dust = []; ptr = null;
     savePiles(); cv.remove(); cv = null; ctx = null; flakes = [];
     LEDGES.forEach(L => { if (L.cv) L.cv.remove(); L.cv = null; L.cx = null; L.h = null; L.n = 0; L.cw = 0; L.left = L.top = null; L.settled = []; });
   }
