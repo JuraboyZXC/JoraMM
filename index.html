@@ -2027,7 +2027,7 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 28.12.2026, 11:35 · снег чувствует курсор</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 28.12.2026, 11:45 · снег копится медленно</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -6469,7 +6469,7 @@ const Snow = (function () {
       if (h[n - 1] > SE) h[n - 1] -= (h[n - 1] - SE) * 0.3;
     }
     if (L.round) for (let i = 0; i < n; i++) if (s[i] < -L.rad * 0.6) h[i] = 0;   // с крутого скругления снег падает вниз
-    const D = Math.min(0.08, 0.012 * dt), melt = 0.00055 * dt;
+    const D = Math.min(0.08, 0.0012 * dt), melt = 0.00002 * dt;
     let prev = h[0];
     for (let i = 1; i < n - 1; i++) {
       const cur = h[i];
@@ -6600,7 +6600,7 @@ const Snow = (function () {
       if (!gone && d.vy > 0) for (const L of LEDGES) {
         const r = L.rect; if (!r || d.x < r.left || d.x > r.right) continue;
         const j = Math.min(L.n - 1, Math.max(0, Math.round((d.x - r.left) / BIN))), surf = r.top - (L.s[j] + L.h[j]);
-        if (d.y >= surf && py <= surf + 1.5) { deposit(L, d.x - r.left, d.r * d.r * 2.2); gone = true; break; }
+        if (d.y >= surf && py <= surf + 1.5) { deposit(L, d.x - r.left, d.r * d.r * 0.4); gone = true; break; }
       }
       if (gone) { dust.splice(i, 1); continue; }
       const sp = spr[Math.min(SPR_N - 1, Math.max(0, Math.round((d.r - 0.7) / 2.7 * (SPR_N - 1))))];
@@ -6643,7 +6643,7 @@ const Snow = (function () {
         if (L.round && L.s[k] < -L.rad * 0.55) continue;                 // по крутому краю — пролетает мимо
         const surf = r.top - (L.s[k] + L.h[k]);
         if (f.y + f.r * 0.4 >= surf && f.py + f.r * 0.4 <= surf + 1.5) {
-          deposit(L, lx, Math.PI * f.r * f.r * 1.35);
+          deposit(L, lx, Math.PI * f.r * f.r * 0.07);   // копится медленно
           if (L.settled.length < 80) L.settled.push({ x: lx, r: f.r, a: 1.2 });
           landed = true; break;
         }
