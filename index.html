@@ -2031,6 +2031,29 @@ html.rd .xr-v { white-space: nowrap; } html.rd .xr-v i { font-style: normal; col
   html.rd .xr-cols { grid-template-columns: minmax(0, 1fr); }
 }
 html.rd .chan-card { box-shadow: none !important; margin-top: 8px; cursor: pointer; }
+html.rd #homeView .controls .btn-pos { background: transparent !important; color: var(--rd-ink-2) !important; border: 1px solid transparent !important; box-shadow: none !important; }
+html.rd #homeView .controls .btn-pos:hover { background: var(--rd-surface-2, rgba(127,127,127,.1)) !important; }
+html.rd #homeView .controls .btn-pos::before { color: #6d3bc4; }
+html.rd .pv-dot { display: none; width: 9px; height: 9px; border-radius: 50%; margin-left: 2px; }
+html.rd .pv-dot.ok { display: inline-block; background: var(--rd-green); } html.rd .pv-dot.bad { display: inline-block; background: #e5484d; }
+@media (max-width: 640px) { html.rd #homeView .controls .btn-pos { display: none !important; } }
+html.rd .pv-acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 10px; }
+html.rd .pv-src { font-size: 13px; color: var(--rd-muted); margin-bottom: 8px; }
+html.rd .pv-state { display: flex; align-items: center; gap: 10px; padding: 12px 15px; border-radius: 14px; font-weight: 700; margin: 4px 0 10px; }
+html.rd .pv-state.ok { background: var(--rd-green-soft); color: var(--rd-green-ink); }
+html.rd .pv-state.bad { background: var(--rd-red-soft, #fdf0f0); color: var(--rd-red, #b00020); }
+html.rd .pv-row { border-bottom: 1px solid var(--rd-border); padding: 9px 0; color: var(--rd-ink); }
+html.rd .pv-line { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); gap: 10px; align-items: center; }
+html.rd .pv-head { font-size: 12px; font-weight: 700; color: var(--rd-muted); border-bottom: 1px solid var(--rd-border); padding: 4px 0 7px; }
+html.rd .pv-line > * { min-width: 0; } html.rd .pv-line small { display: block; color: var(--rd-muted); font-weight: 500; font-size: 12px; }
+html.rd .pv-name { font-weight: 700; } html.rd .pv-name.lnk { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 4px; }
+html.rd .pv-line input { width: 100%; box-sizing: border-box; padding: 8px 10px !important; font-size: 16px !important; font-weight: 700; margin: 0 !important; }
+html.rd .pv-d { font-weight: 700; font-size: 13.5px; text-align: right; } html.rd .pv-d.ok { color: var(--rd-green-ink); } html.rd .pv-d.bad { color: var(--rd-red, #b00020); } html.rd .pv-d.none { color: var(--rd-muted); }
+html.rd .pv-why { font-size: 13.5px; line-height: 1.45; } html.rd .pv-why div { margin-top: 5px; padding: 7px 11px; border-radius: 10px; background: var(--rd-red-soft, #fdf0f0); color: var(--rd-ink); }
+html.rd .pv-why div.soft { background: var(--rd-amber-soft, #fff8e6); }
+html.rd .pv-log pre { white-space: pre-wrap; font: 500 13px/1.5 var(--rd-font); margin: 8px 0 0; color: var(--rd-ink); }
+html.rd .pv-log details { border: 1px solid var(--rd-border); border-radius: 12px; padding: 9px 13px; margin-top: 7px; }
+html.rd .pv-log summary { cursor: pointer; font-size: 14px; color: var(--rd-ink); }
 /* профили */
 @media (max-width: 640px) { html.rd #homeView .rd-hero-top > span:first-child { display: none; } html.rd #homeView .rd-prof { margin-left: auto; } }
 html.rd[data-profile="samtech"] { --rd-hero: linear-gradient(128deg, #064e4a 0%, #0b7a70 48%, #12a594 100%); }
@@ -2090,6 +2113,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-store" onclick="openManagePanel('stores')">Управление магазинами</button>
           <button class="menu-item rdi rdi-users" onclick="openManagePanel('staff')">Сотрудники</button>
           <button class="menu-item rdi rdi-chart" onclick="openStats('shift')">Статистика</button>
+          <button class="menu-item rdi rdi-refresh" onclick="openPosv()">Сверка с POS</button>
           <button class="menu-item rdi rdi-alert" onclick="openCheck('shift')">Проверка записей</button>
           <button class="menu-item rdi rdi-calc" onclick="openCalc()">Кредитный калькулятор</button>
           <button class="menu-item rdi rdi-inbox" onclick="openRestore()">Восстановить отчёты</button>
@@ -2099,7 +2123,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 16:00 · профили JoraMM и SamTech</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 17:30 · сверка с Makon POS</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -2137,6 +2161,7 @@ html.rd #loginInput2 { margin-top: 10px; }
       <button class="btn btn-xrep rdi rdi-file" onclick="openXReport()">X-отчёт</button>
       <button class="btn btn-endday" onclick="endDay()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/></svg>Конец дня</button>
       <button class="btn btn-rating" onclick="openRating()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg>Рейтинг</button>
+      <button class="btn btn-pos rdi rdi-refresh" id="posvBtn" onclick="openPosv()" title="Сверка с Makon POS">POS<span class="pv-dot"></span></button>
       <button class="btn btn-exp" onclick="openExpenses()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h14.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5V7a3 3 0 0 1 3-3h10"/><circle cx="16.5" cy="13.8" r="1.3"/></svg>Расходы</button>
       <button class="btn btn-cash" onclick="openCash()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/></svg>Сверка</button>
     </div>
@@ -2539,6 +2564,26 @@ html.rd #loginInput2 { margin-top: 10px; }
       <button type="button" class="btn btn-ghost rdi rdi-send" id="xrepTgBtn" onclick="tgSendXReport(this)">В личку</button>
       <button type="button" class="btn btn-ghost" onclick="closeXReport()">Закрыть</button>
     </div>
+  </div>
+</div>
+<div class="overlay" id="posvOverlay" onclick="if(event.target===this)closePosv()">
+  <div class="modal" style="max-width:760px;">
+    <h2 class="rdh rdi-refresh" style="--c:#6d3bc4">Сверка с POS</h2>
+    <div class="sub">В Makon POS откройте «Оплата чеков», нажмите Cmd+A и Cmd+C. Потом здесь — «Вставить из POS» или просто Cmd+V.</div>
+    <div class="field"><label>Смена</label><select id="posvTarget" onchange="posvSetTarget(this.value)"></select></div>
+    <div class="pv-acts">
+      <button type="button" class="btn btn-primary rdi rdi-copy" onclick="posvPasteBtn()">Вставить из POS</button>
+      <button type="button" class="btn btn-ghost rdi rdi-file" onclick="document.getElementById('posvFile').click()">PDF смены</button>
+      <input type="file" id="posvFile" accept="application/pdf,.pdf" style="display:none" onchange="posvPdf(this.files[0]);this.value=''">
+    </div>
+    <textarea id="posvText" rows="3" style="display:none;width:100%;box-sizing:border-box;font-size:16px;" placeholder="Нажмите сюда и вставьте текст из POS"></textarea>
+    <div id="posvBody"></div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-primary rdi rdi-send" id="posvSend" onclick="posvSendGroup(this)">Отправить в группу</button>
+      <button type="button" class="btn btn-ghost rdi rdi-copy" id="posvCopy" onclick="posvCopyText(this)">Копировать</button>
+      <button type="button" class="btn btn-ghost" onclick="closePosv()">Закрыть</button>
+    </div>
+    <div id="posvLog" class="pv-log"></div>
   </div>
 </div>
 <div class="overlay" id="chanOverlay" onclick="if(event.target===this)closeChan()">
@@ -3226,7 +3271,7 @@ function addDayRowsLegacy() {
 }
 
 // ---------- резервная копия (скачать / восстановить) ----------
-const BACKUP_KEYS = ['makon_stores_v2', 'makon_history_v1', 'makon_reports_v1', 'makon_store_names_v1', 'makon_staff_v1', 'makon_copybase_v1', 'makon_snaps_v1', 'makon_draft_v1', 'makon_copybase_jahon_v1', 'makon_snaps_jahon_v1', 'makon_copybase_bilol_v1', 'makon_snaps_bilol_v1', 'makon_copybase_eldor_v1', 'makon_snaps_eldor_v1', 'makon_copybase_quvonch_v1', 'makon_snaps_quvonch_v1', 'makon_copybase_abdulaziz_v1', 'makon_snaps_abdulaziz_v1', 'makon_expenses_v1', 'makon_exp_cfg_v1', 'makon_cashchecks_v1', 'makon_cash_rate_v1', 'makon_cashout_v1'];
+const BACKUP_KEYS = ['makon_stores_v2', 'makon_history_v1', 'makon_reports_v1', 'makon_store_names_v1', 'makon_staff_v1', 'makon_copybase_v1', 'makon_snaps_v1', 'makon_draft_v1', 'makon_copybase_jahon_v1', 'makon_snaps_jahon_v1', 'makon_copybase_bilol_v1', 'makon_snaps_bilol_v1', 'makon_copybase_eldor_v1', 'makon_snaps_eldor_v1', 'makon_copybase_quvonch_v1', 'makon_snaps_quvonch_v1', 'makon_copybase_abdulaziz_v1', 'makon_snaps_abdulaziz_v1', 'makon_expenses_v1', 'makon_exp_cfg_v1', 'makon_cashchecks_v1', 'makon_cash_rate_v1', 'makon_cashout_v1', 'makon_poschecks_v1'];
 const LASTBACKUP_KEY = 'makon_lastbackup_v1';
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -3751,6 +3796,7 @@ function renderChannels() {
   if (!bar) return;
   bar.innerHTML = channelsHtml(data, STORE_NAMES);
   renderRecvBar();
+  posvDot();
 }
 // плашки каналов (ishonch, Virtu, Terminal, imkon) для любой смены: текущей или закрытой
 // суммы и количество по каналам прихода (ishonch, Virtu, Terminal, imkon)
@@ -3875,6 +3921,379 @@ async function tgSendXReport(btn) {
   try { await tgCall('send', { target: 'dm', texts: [xReportText(_xr || xReportData())] }); btn.textContent = 'Отправлено ✓'; }
   catch (e) { btn.textContent = 'В личку'; alert('Не отправилось: ' + e.message); }
   setTimeout(() => { btn.textContent = 'В личку'; btn.disabled = false; }, 2000);
+}
+
+// ---------- сверка с Makon POS: вставка текста страницы / PDF смены / ввод руками ----------
+// Программа ничего не меняет ни в накладных, ни в POS — только сравнивает.
+const POSV_KEY = 'makon_poschecks_v1';
+let _pv = null;   // { id, t, src, shift, target, pos: { kassa, ch:{имя:{sum,n}}, other:{}, sales:{sum,n}, outs, list, wait, full } }
+function posvChecks() { try { return JSON.parse(localStorage.getItem(POSV_KEY) || '[]') || []; } catch (e) { return []; } }
+function posvSaveChecks(list) {
+  const raw = JSON.stringify(list);
+  try { localStorage.setItem(POSV_KEY, raw); } catch (e) {}
+  if (window.storage && window.storage.set) { try { window.storage.set(POSV_KEY, raw); } catch (e) {} }
+}
+function posvSlim(c) { const o = Object.assign({}, c); delete o.pv; return o; }
+function posvDot() {
+  const d = document.querySelector('#posvBtn .pv-dot'); if (!d) return;
+  const l = posvChecks(), c = l[l.length - 1];
+  d.className = 'pv-dot' + (c ? (c.bad ? ' bad' : ' ok') : '');
+  document.getElementById('posvBtn').title = c ? 'Сверка с POS: ' + posvTime(c.t) + (c.bad ? ' — есть разница' : ' — всё сошлось') : 'Сверка с Makon POS';
+}
+function posvTime(t) { return hhmm(new Date(t)); }
+
+// --- разбор ---
+const PV_NUM = '(\\d{1,3}(?: \\d{3})+(?:,\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)';
+function pvMoney(s) { return parseFloat(String(s).replace(/ /g, '').replace(',', '.')); }
+function pvChannel(name) { return PRIHOD_CHANNELS.find(c => chanMatch(c, name)) || null; }
+function pvIsCash(name) { return /^(нал|наличн)/i.test(String(name).trim()); }
+function pvEmpty() {
+  const ch = {}; PRIHOD_CHANNELS.forEach(c => { ch[c.name] = { sum: 0, n: null }; });
+  return { kassa: null, ch: ch, other: {}, sales: null, outs: null, list: [], wait: [], full: false };
+}
+function pvAddPay(pos, name, sum) {
+  const c = pvChannel(name);
+  if (c) pos.ch[c.name].sum += sum;
+  else pos.other[name] = (pos.other[name] || 0) + sum;
+}
+function pvCounts(pos) {   // количество по каналам — только если список продаж полный
+  PRIHOD_CHANNELS.forEach(c => { pos.ch[c.name].n = pos.full ? pos.list.filter(x => x.pays.some(p => pvChannel(p.name) === c)).length : null; });
+}
+function parsePosvText(raw) {
+  const text = String(raw || '').replace(/[\u00a0\u202f\u2009\u2007]/g, ' ').replace(/[\ufe0f\u200b\u200d]/g, '').replace(/\r/g, '');
+  const kas = text.match(new RegExp('В КАССЕ СЕЙЧАС\\s*([−–-]?)\\s*\\$' + PV_NUM, 'i'));
+  if (!kas) return null;
+  const pos = pvEmpty();
+  pos.kassa = pvMoney(kas[2]) * (kas[1] ? -1 : 1);
+  const sh = text.match(/Смена открыта с ([\d.]+ [\d:]+)/i), no = text.match(/Текущая\s*№\s*(\d+)/i);
+  const shift = (no ? '№' + no[1] : '') + (sh ? (no ? ' ' : '') + 'с ' + sh[1] : '');
+  // чем платили за смену
+  const a = text.search(/ЧЕМ ПЛАТИЛИ ЗА СМЕНУ/i);
+  if (a >= 0) {
+    const rest = text.slice(a), nl = rest.indexOf('\n'), head = nl < 0 ? rest : rest.slice(0, nl + 60);
+    const tot = head.match(new RegExp('всего\\s*\\$' + PV_NUM, 'i')), out = head.match(new RegExp('расходы\\s*\\$' + PV_NUM, 'i'));
+    if (tot) pos.sales = { sum: pvMoney(tot[1]), n: null };
+    pos.outs = out ? pvMoney(out[1]) : 0;
+    const lines = rest.slice(nl + 1).split('\n').map(x => x.trim()).filter(Boolean);
+    for (let i = 0; i + 2 < lines.length; i += 3) {
+      const m = lines[i + 1].match(new RegExp('^\\$' + PV_NUM + '$'));
+      if (!m || !/^<?\s*\d+([.,]\d+)?\s*%$/.test(lines[i + 2]) || /[$]/.test(lines[i])) break;
+      if (!pvIsCash(lines[i])) pvAddPay(pos, lines[i], pvMoney(m[1]));
+    }
+  }
+  // список продаж смены
+  const b = text.search(/ПРОДАЖИ ТОВАРА/i);
+  if (b >= 0) {
+    const ls = text.slice(b).split('\n').map(x => x.trim()).filter(Boolean);
+    const MARK = /(?:💵|🔀|🧾|🏦|💳|🟠|🟣|🟪|🔵|🟩|🔷|🟢|🟧|🟨|🟦)/u;
+    ls.forEach((l, i) => {
+      if (i && /^\d{1,3}$/.test(l) && !pos.sales) return;
+      if (!l.startsWith('🛒') || i === 0) return;
+      const k = l.search(MARK); if (k < 0) return;
+      const near = ls.slice(i + 1, i + 5);
+      const who = near.find(x => /продал /i.test(x)) || '', am = near.map(x => x.match(new RegExp('^[+↦]\\s*\\$' + PV_NUM + '$'))).find(Boolean);
+      if (!am) return;
+      const sum = pvMoney(am[1]), pay = l.slice(k).split(/[✏⏳]/u)[0].replace(/[^\p{L}\p{N}$+.,' ]/gu, ' ').replace(/\s+/g, ' ').trim();
+      const parts = pay.includes('$') ? pay.split(/ \+ /).map(x => { const m = x.match(new RegExp('^(.+?) ?\\$' + PV_NUM + '$')); return m ? { name: m[1].trim(), sum: pvMoney(m[2]) } : null; }).filter(Boolean) : [{ name: pay, sum: sum }];
+      const tm = who.match(/((?:\d{1,2}\.\d{2} )?\d{1,2}:\d{2})\s*$/), se = who.match(/продал ([^·]+)/i);
+      pos.list.push({ model: l.slice(2, k).trim(), sum: sum, seller: se ? se[1].trim() : '', time: tm ? tm[1] : '', prev: /с прошлой/i.test(l), pays: parts });
+    });
+  }
+  // чеки, которые ещё ждут оплаты
+  const w0 = text.search(/ждут оплаты/i), w1 = b >= 0 ? b : text.length;
+  if (w0 >= 0 && w0 < w1) text.slice(w0, w1).split(/\n(?=№\d+ · )/).slice(1).forEach(q => {
+    if (!/^№\d+ [^\n]*продажа/i.test(q)) return;
+    const am = q.match(new RegExp('\\$' + PV_NUM)), se = q.match(/Продажа · ([^\n]+)/), mo = q.match(/\n([^\n]+?) \(?S\/N/);
+    if (am) pos.wait.push({ model: mo ? mo[1].replace(/ \(S\/N.*$/, '').trim() : 'чек', sum: pvMoney(am[1]), seller: se ? se[1].trim() : '' });
+  });
+  const ls = pos.list.reduce((x, y) => x + y.sum, 0);
+  if (!pos.sales && pos.list.length) pos.sales = { sum: ls, n: null };
+  pos.full = !!pos.sales && Math.abs(ls - pos.sales.sum) < 1 && pos.list.every(x => Math.abs(x.pays.reduce((p, q) => p + q.sum, 0) - x.sum) < 1);
+  if (pos.full && pos.sales) pos.sales.n = pos.list.length;
+  pvCounts(pos);
+  return { pos: pos, shift: shift };
+}
+function parsePosvPdf(raw) {
+  let t = String(raw).replace(/\s+/g, ' ');
+  const no = t.match(/НАКЛАДНАЯ № (\d+)/i);
+  const a = t.search(/1\. ПРОДАНО/i), b = t.search(/4\. КУПЛЕНО/i);
+  if (a < 0) return null;
+  t = ' ' + t.slice(a, b > a ? b : undefined).replace(/нет за\S{0,2}упочной цены/gi, ' ').replace(/\s+/g, ' ');
+  const pos = pvEmpty();
+  const M = '\\$(\\d{1,3}(?: \\d{3})+|\\d+)';
+  const re = new RegExp(' (\\d{1,3}) ([^$]{0,90}?) ?([A-Z0-9]{7,24}) (?:—|' + M + ') ' + M + ' (?:—|[+−–-] ?' + M + ') (.*?)([A-Za-z\'’ʻ`]+)(?= (?:\\d{1,3} [^$]{2,}|Итого|[А-Яа-я]|\\d+ шт))', 'g');
+  let m, expect = 1;
+  while ((m = re.exec(t))) {
+    if (+m[1] !== expect) { if (+m[1] > expect && +m[1] < expect + 3) expect = +m[1]; else { re.lastIndex = m.index + 1; continue; } }
+    const sum = pvMoney(m[5]), pays = [];
+    (m[7] || '').split('·').forEach(x => { const q = x.trim().match(new RegExp('^(.+?) ' + M + '$')); if (q) pays.push({ name: q[1].trim(), sum: pvMoney(q[2]) }); });
+    pos.list.push({ model: m[2].trim() || 'Товар', sum: sum, seller: m[8], time: '', prev: false, pays: pays.length ? pays : [{ name: 'нал', sum: sum }] });
+    expect++;
+  }
+  if (!pos.list.length) return null;
+  pos.list.forEach(x => x.pays.forEach(p => { if (!pvIsCash(p.name)) pvAddPay(pos, p.name, p.sum); }));
+  pos.sales = { sum: pos.list.reduce((x, y) => x + y.sum, 0), n: pos.list.length };
+  let tot = 0; t.replace(new RegExp('Итого(?: ' + M + ')? ' + M + ' [+−–-]', 'g'), (z, x, y) => { tot += pvMoney(y); return z; });
+  pos.full = pos.list.every(x => Math.abs(x.pays.reduce((p, q) => p + q.sum, 0) - x.sum) < 1) && (!tot || Math.abs(tot - pos.sales.sum) < 1);
+  pvCounts(pos);
+  return { pos: pos, shift: no ? '№' + no[1] : '' };
+}
+
+// --- сравнение ---
+function posvSource(target) {
+  if (target !== 'cur' && history[target]) { const d = history[target]; return { stores: d.stores || {}, names: storeKeysOf(d.stores || {}), ex: d.expenses || { items: [] } }; }
+  return { stores: data, names: STORE_NAMES, ex: expenses };
+}
+function pvInvoice(src) {
+  const inv = { sales: [], pay: [], r: 0, p: 0, credit: 0, ex: expTotal(src.ex) };
+  src.names.forEach(name => {
+    const st = src.stores[name]; if (!st || !Array.isArray(st.sheets)) return;
+    st.sheets.forEach((sh, si) => ['rashod', 'prihod'].forEach(k => (sh[k] || []).forEach((e, j) => {
+      if (isCredit(e)) inv.credit += CREDIT_FEE;
+      const sum = (e.price || 0) * (e.qty || 1); if (!sum) return;
+      const x = { model: String(e.model || '').trim() || 'без названия', sum: sum, qty: e.qty || 1, seller: e.seller ? sellerLetter(e.seller) : '', where: name + ', лист ' + (si + 1) + ', строка ' + (ROWS_PER_SHEET - j) };
+      if (k === 'rashod') { inv.sales.push(x); inv.r += sum; } else { inv.pay.push(x); inv.p += sum; }
+    })));
+  });
+  inv.cash = inv.r - inv.p + inv.credit - inv.ex;
+  return inv;
+}
+// продавцы: в POS латиницей (Jaxongir), в накладной — «Жахон ака»
+function pvLat(s) {
+  const m = { а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'s',ч:'ch',ш:'sh',щ:'sh',ъ:'',ы:'i',ь:'',э:'e',ю:'yu',я:'ya',қ:'k',ғ:'g',ҳ:'h',ў:'o' };
+  return String(s || '').toLowerCase().trim().split(/\s+/)[0].split('').map(c => m[c] != null ? m[c] : c).join('').replace(/[^a-z]/g, '').replace(/x/g, 'h').replace(/q/g, 'k');
+}
+function pvSellerCode(posName) {
+  const n = pvLat(posName); if (n.length < 3) return '';
+  const hit = Object.keys(SELLER_NAMES).find(c => { const l = pvLat(SELLER_NAMES[c]); return l.length >= 3 && (l.startsWith(n) || n.startsWith(l)); });
+  return hit || '';
+}
+function pvSellerName(posName) { const c = pvSellerCode(posName); return c ? SELLER_NAMES[c] : posName; }
+// пары «накладная ↔ POS»: точная сумма, потом одна запись за несколько продаж (893 = 690 + 203)
+function pvMatch(A, B) {
+  const a = A.map(x => ({ x: x })), b = B.map(x => ({ x: x })), pairs = [];
+  const eq = (p, q) => Math.abs(p - q) < 1;
+  const same = (i, p) => i.x.seller && i.x.seller === pvSellerCode(p.x.seller);
+  [true, false].forEach(strict => a.forEach(i => {
+    if (i.u) return;
+    const q = b.find(p => !p.u && eq(p.x.sum, i.x.sum) && (!strict || same(i, p)));
+    if (q) { i.u = q.u = true; pairs.push([i.x, q.x]); }
+  }));
+  const group = (one, many) => one.forEach(i => {
+    if (i.u) return;
+    const f = many.filter(p => !p.u && p.x.sum < i.x.sum).slice(0, 24);
+    let hit = null;
+    const go = (from, left, acc) => { if (hit) return; if (acc.length > 1 && Math.abs(left) < 1) { hit = acc; return; } if (acc.length === 4 || left <= 0) return; for (let k = from; k < f.length && !hit; k++) go(k + 1, left - f[k].x.sum, acc.concat(f[k])); };
+    go(0, i.x.sum, []);
+    if (hit) { i.u = true; hit.forEach(p => { p.u = true; }); }
+  });
+  group(a, b); group(b, a);
+  return { inv: a.filter(x => !x.u).map(x => x.x), pos: b.filter(x => !x.u).map(x => x.x), pairs: pairs };
+}
+function pvPosLine(x) { return [x.model, pvSellerName(x.seller), x.time, fmt(x.sum) + '$'].filter(Boolean).join(', ') + (x.prev ? ' (чек с прошлой смены — проверьте вчерашний день)' : '') + (x.part ? ' (часть смешанной оплаты)' : ''); }
+function pvWhy(A, B, wait, noun) {
+  const m = pvMatch(A, B), out = [];
+  if (m.inv.length === 1 && m.pos.length === 1) {
+    return [noun + ': сумма отличается. В накладной ' + fmt(m.inv[0].sum) + '$ (' + m.inv[0].model + ', ' + m.inv[0].where + '), в POS ' + pvPosLine(m.pos[0])];
+  }
+  m.pos.forEach(x => out.push('Нет в накладной: ' + pvPosLine(x)));
+  const w = wait.slice();
+  m.inv.forEach(x => {
+    const k = w.findIndex(q => Math.abs(q.sum - x.sum) < 1);
+    out.push('Нет в POS: ' + x.model + ', ' + fmt(x.sum) + '$ — ' + x.where + (k >= 0 ? ' (этот чек в POS ещё ждёт оплаты)' : ''));
+    if (k >= 0) w.splice(k, 1);
+  });
+  return out;
+}
+function posvCompare(pv) {
+  const inv = pvInvoice(posvSource(pv.target)), pos = pv.pos, rows = [];
+  const add = (k, label, i, iN, p, pN, extra) => {
+    const st = p == null ? 'none' : (Math.abs(i - p) < 1 ? 'ok' : 'bad');
+    const r = Object.assign({ k: k, label: label, inv: Math.round(i * 100) / 100, invN: iN, pos: p, posN: pN, st: st, d: p == null ? 0 : Math.round((i - p) * 100) / 100, why: [], soft: [] }, extra || {});
+    rows.push(r); return r;
+  };
+  const cash = add('kassa', 'Касса', inv.cash, null, pos.kassa, null);
+  const isExtra = x => Object.keys(pos.other).some(n => String(x.model).toLowerCase().includes(n.toLowerCase()));
+  let chanSum = 0;
+  PRIHOD_CHANNELS.forEach(c => {
+    const A = inv.pay.filter(x => chanMatch(c, x.model)), s = A.reduce((x, y) => x + y.sum, 0), P = pos.ch[c.name];
+    chanSum += s;
+    const r = add('ch:' + c.name, c.name.charAt(0).toUpperCase() + c.name.slice(1), s, A.length, P ? P.sum : null, P ? P.n : null);
+    if (r.st === 'bad' && pos.full && !P.hand) {
+      const B = []; pos.list.forEach(x => x.pays.forEach(p => { if (pvChannel(p.name) === c) B.push(Object.assign({}, x, { sum: p.sum, part: x.pays.length > 1 })); }));
+      r.why = pvWhy(A, B, pos.wait, r.label);
+    }
+  });
+  Object.keys(pos.other).forEach(n => {
+    const A = inv.pay.filter(x => !PRIHOD_CHANNELS.some(c => chanMatch(c, x.model)) && String(x.model).toLowerCase().includes(n.toLowerCase())), s = A.reduce((x, y) => x + y.sum, 0);
+    chanSum += s;
+    const r = add('ot:' + n, n, s, A.length, pos.other[n], null);
+    if (r.st === 'bad' && !A.length) r.why = pos.list.filter(x => x.pays.some(p => p.name === n)).map(x => 'Нет в накладной: ' + pvPosLine(Object.assign({}, x, { sum: x.pays.find(p => p.name === n).sum, part: x.pays.length > 1 })));
+  });
+  if (pos.sales) {
+    const r = add('sales', 'Продажи', inv.r, inv.sales.reduce((x, y) => x + y.qty, 0), pos.sales.sum, pos.sales.n);
+    if (pos.full) {
+      if (r.st === 'bad') r.why = pvWhy(inv.sales, pos.list, pos.wait, 'Продажа');
+      pvMatch(inv.sales, pos.list).pairs.forEach(([i, p]) => {
+        const c = pvSellerCode(p.seller);
+        if (i.seller && c && c !== i.seller) r.soft.push('Другой продавец: ' + i.model + ', ' + fmt(i.sum) + '$ — в накладной ' + (SELLER_NAMES[i.seller] || i.seller) + ', в POS ' + SELLER_NAMES[c]);
+      });
+    }
+  }
+  if (pos.outs != null) add('outs', 'Выкупы и расходы', inv.p - chanSum, null, pos.outs, null);
+  if (cash.st === 'bad') {
+    const w = [], sg = v => (v > 0 ? '+' : '−') + fmt(Math.abs(v)) + '$';
+    rows.forEach(r => { if (r !== cash && r.st === 'bad') w.push(r.label + ' (' + sg(r.k === 'sales' ? r.d : -r.d) + ')'); });
+    if (pos.sales) { if (inv.ex) w.push('расходы продавцов из раздела «Расходы» (−' + fmt(inv.ex) + '$)'); if (inv.credit) w.push('кредит (+' + fmt(inv.credit) + '$)'); }
+    if (w.length) cash.why = ['Из чего разница: ' + w.join(', ')];
+  }
+  return { rows: rows, bad: rows.filter(r => r.st === 'bad').length, n: rows.filter(r => r.st !== 'none').length };
+}
+function pvDiffText(r) { return r.st === 'none' ? '—' : r.st === 'ok' ? '✓ сходится' : (r.d < 0 ? 'в накладной меньше на ' : 'в накладной больше на ') + fmt(Math.abs(r.d)) + '$'; }
+function posvText(pv, res) {
+  const d = new Date(pv.t), dd = x => String(x).padStart(2, '0');
+  const L = ['🔄 Сверка с POS · ' + dd(d.getDate()) + '.' + dd(d.getMonth() + 1) + ', ' + hhmm(d) + (pv.target !== 'cur' && history[pv.target] ? ' (смена ' + (history[pv.target].label || '') + ')' : ''),
+    res.bad ? '⚠️ Есть расхождения: ' + res.bad : '✅ Всё сходится', ''];
+  res.rows.forEach(r => {
+    if (r.st === 'none') return;
+    if (r.st === 'ok') { const n = r.invN && (r.posN == null || r.posN === r.invN) ? r.invN : r.posN; L.push('✅ ' + r.label + ': ' + fmt(r.pos) + '$' + (n ? ' · ' + n + ' шт' : '')); }
+    else { L.push('⚠️ ' + r.label + ': накладная ' + fmt(r.inv) + '$, POS ' + fmt(r.pos) + '$ — ' + pvDiffText(r)); r.why.forEach(w => L.push('   • ' + w)); }
+  });
+  return L.join('\n');
+}
+
+// --- окно ---
+function openPosv() {
+  closeMenu();
+  const l = posvChecks(), c = l[l.length - 1];
+  if (!_pv || Date.now() - _pv.t > 40 * 60000) _pv = c && c.pv && Date.now() - c.t < 40 * 60000 ? JSON.parse(JSON.stringify(c.pv)) : null;
+  if (!_pv) posvReset('cur');
+  if (_pv.src) posvStore();   // в накладной могли что-то исправить после вставки
+  const sel = document.getElementById('posvTarget');
+  sel.innerHTML = '<option value="cur">Текущая смена</option>' + history.map((d, i) => ({ d: d, i: i })).slice(-7).reverse().map(({ d, i }) => '<option value="' + i + '">' + esc('Закрытая: ' + (d.label || '')) + '</option>').join('');
+  sel.value = String(_pv.target);
+  document.getElementById('posvText').style.display = 'none';
+  renderPosv();
+  document.getElementById('posvOverlay').classList.add('open');
+}
+function closePosv() { document.getElementById('posvOverlay').classList.remove('open'); }
+function posvReset(target) { const p = pvEmpty(); p.ch = {}; _pv = { id: null, t: Date.now(), src: '', shift: '', target: target, pos: p }; }
+function posvSetTarget(v) { const t = v === 'cur' ? 'cur' : +v; if (_pv.src === 'text' || _pv.src === 'pdf') { _pv.target = t; _pv.id = null; posvStore(); } else posvReset(t); renderPosv(); }
+function posvApply(parsed, src) {
+  const keep = src === 'pdf' && _pv && _pv.src === '' ? _pv.pos.kassa : null;
+  _pv = { id: null, t: Date.now(), src: src, shift: parsed.shift, target: _pv ? _pv.target : 'cur', pos: parsed.pos };
+  if (src === 'pdf') _pv.pos.kassa = keep;
+  document.getElementById('posvText').style.display = 'none';
+  posvStore(); renderPosv();
+}
+function posvTake(text) {
+  const r = parsePosvText(text);
+  if (!r) { alert('В этом тексте нет «В кассе сейчас». Откройте в Makon POS страницу «Оплата чеков», нажмите Cmd+A, Cmd+C и вставьте ещё раз.'); return; }
+  posvApply(r, 'text');
+}
+async function posvPasteBtn() {
+  let t = '';
+  try { t = await navigator.clipboard.readText(); } catch (e) {}
+  if (t) { posvTake(t); return; }
+  const a = document.getElementById('posvText');   // браузер не дал прочитать буфер — вставка руками
+  a.value = ''; a.style.display = 'block'; a.placeholder = 'Нажмите Cmd+V — вставьте сюда текст из POS'; a.focus();
+}
+document.addEventListener('paste', e => {
+  const o = document.getElementById('posvOverlay');
+  if (!o || !o.classList.contains('open')) return;
+  const t = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+  if (e.target && e.target.tagName === 'INPUT' && t.length < 40) return;   // одно число в поле
+  if (!t) return;
+  e.preventDefault(); posvTake(t);
+});
+async function posvPdf(file) {
+  if (!file) return;
+  let r = null;
+  try { r = parsePosvPdf(await pdfToText(file)); } catch (e) { alert('Не получилось прочитать PDF: ' + (e.message || e)); return; }
+  if (!r) { alert('В PDF не нашёл продаж (разделы «Продано…»).'); return; }
+  posvApply(r, 'pdf');
+}
+function posvStore(extra) {
+  if (!_pv) return;
+  const res = posvCompare(_pv);
+  if (!res.n) return;
+  if (!_pv.id) _pv.id = Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  const rec = { id: _pv.id, t: _pv.t, bad: res.bad, text: posvText(_pv, res) };
+  const put = list => {
+    const i = list.findIndex(x => x.id === rec.id);
+    if (i >= 0) list[i] = Object.assign({}, list[i], rec, extra || {}); else list.push(Object.assign(rec, extra || {}));
+    return list;
+  };
+  if (_pv.target === 'cur') {
+    const l = put(posvChecks().map(posvSlim)), k = l.findIndex(x => x.id === _pv.id);
+    if (k === l.length - 1) l[k].pv = JSON.parse(JSON.stringify(_pv));
+    posvSaveChecks(l);
+  } else if (history[_pv.target]) { history[_pv.target].posChecks = put(history[_pv.target].posChecks || []); saveHistory(); }
+  posvDot();
+}
+const PV_HAND = r => r.k === 'kassa' || r.k.startsWith('ch:');
+function renderPosv() {
+  if (!_pv) posvReset('cur');
+  const res = posvCompare(_pv);
+  const src = _pv.src === 'text' ? 'Данные POS от ' + posvTime(_pv.t) + (_pv.shift ? ' · смена ' + _pv.shift : '') : _pv.src === 'pdf' ? 'Из PDF' + (_pv.shift ? ', смена ' + _pv.shift : '') + '. Кассы в PDF нет — впишите её сами, если нужно.' : 'Можно вставить текст из POS или вписать числа руками.';
+  const warn = (_pv.src && !_pv.pos.full) ? '<div class="pv-why"><div class="soft">Список продаж в POS прочитан не полностью, поэтому сравниваю только суммы, без отдельных чеков.</div></div>' : '';
+  document.getElementById('posvBody').innerHTML = '<div class="pv-src">' + esc(src) + '</div>' + warn + '<div id="pvState"></div>' +
+    '<div class="pv-line pv-head"><span></span><span>Накладные</span><span>Makon POS</span><span style="text-align:right">Разница</span></div>' +
+    res.rows.map((r, i) => {
+      const ch = r.k.startsWith('ch:') && _pv.target === 'cur' ? r.k.slice(3) : '';
+      return '<div class="pv-row"><div class="pv-line"><span class="pv-name' + (ch ? ' lnk" title="Показать записи" onclick="openChan(\'' + esc(ch) + '\',\'cur\')' : '') + '">' + esc(r.label) + '</span>' +
+        '<span><b>' + fmt(r.inv) + '$</b>' + (r.invN ? '<small>' + r.invN + ' шт</small>' : '') + '</span>' +
+        (PV_HAND(r) ? '<input type="text" inputmode="decimal" autocomplete="off" placeholder="—" aria-label="' + esc(r.label) + ' в POS" value="' + (r.pos == null ? '' : esc(fmt(r.pos))) + '" oninput="posvHand(\'' + esc(r.k) + '\',this.value)" onchange="posvStore();renderPosvLog()">' : '<span><b>' + fmt(r.pos) + '$</b>' + (r.posN ? '<small>' + r.posN + ' шт</small>' : '') + '</span>') +
+        '<span class="pv-d" id="pvd' + i + '"></span></div><div class="pv-why" id="pvw' + i + '"></div></div>';
+    }).join('');
+  posvPaint(res); renderPosvLog();
+}
+function posvPaint(res) {
+  const st = document.getElementById('pvState');
+  st.className = res.n ? 'pv-state ' + (res.bad ? 'bad' : 'ok') : '';
+  st.textContent = res.n ? (res.bad ? '⚠️ Есть расхождения: ' + res.bad : '✅ Всё сходится') : '';
+  res.rows.forEach((r, i) => {
+    const d = document.getElementById('pvd' + i), w = document.getElementById('pvw' + i); if (!d) return;
+    d.className = 'pv-d ' + r.st; d.textContent = pvDiffText(r);
+    w.innerHTML = r.why.map(x => '<div>' + esc(x) + '</div>').join('') + r.soft.map(x => '<div class="soft">' + esc(x) + '</div>').join('');
+  });
+  document.getElementById('posvSend').disabled = document.getElementById('posvCopy').disabled = !res.n;
+}
+function posvHand(k, v) {
+  const s = String(v).replace(/[\s\u00a0\u202f$]/g, '').replace(',', '.').replace('−', '-'), n = s === '' || isNaN(+s) ? null : +s;
+  if (!_pv.src) { _pv.src = 'hand'; _pv.t = Date.now(); _pv.pos.full = false; }
+  if (k === 'kassa') _pv.pos.kassa = n;
+  else if (n == null) delete _pv.pos.ch[k.slice(3)]; else _pv.pos.ch[k.slice(3)] = { sum: n, n: null, hand: true };
+  posvPaint(posvCompare(_pv));
+}
+function posvLogHtml(list, canDelete) {
+  if (!list || !list.length) return '';
+  return '<div class="rating-section-title" style="margin-top:20px;">Сверки с POS — ' + list.length + '</div><div class="pv-log">' + list.map(c =>
+    '<details><summary><b>' + posvTime(c.t) + '</b> · ' + (c.bad ? '⚠️ расхождений: ' + c.bad : '✅ сошлось') + (c.sent ? ' · отправлено в группу' : '') + '</summary><pre>' + esc(c.text) + '</pre>' +
+    (canDelete ? '<button type="button" class="btn btn-ghost" style="margin-top:8px;" onclick="posvDelete(\'' + esc(c.id) + '\')">Удалить</button>' : '') + '</details>').reverse().join('') + '</div>';
+}
+function renderPosvLog() {
+  const cur = _pv.target === 'cur', l = cur ? posvChecks() : (history[_pv.target] || {}).posChecks;
+  document.getElementById('posvLog').innerHTML = posvLogHtml(l, cur);
+}
+function posvDelete(id) {
+  if (!confirm('Удалить эту сверку?')) return;
+  posvSaveChecks(posvChecks().filter(x => x.id !== id));
+  if (_pv && _pv.id === id) posvReset('cur');
+  posvDot(); renderPosv();
+}
+async function posvSendGroup(btn) {
+  const res = posvCompare(_pv); if (!res.n) return;
+  if (!sync.client || !sync.user) { alert('Сначала войдите в облако: Меню → Облако.'); return; }
+  if (!tgChat()) { closePosv(); openTgSettings(); return; }
+  btn.disabled = true; btn.textContent = 'Отправляю…';
+  try { await tgCall('send', { texts: [posvText(_pv, res)] }); posvStore({ sent: true }); renderPosvLog(); btn.textContent = 'Отправлено ✓'; }
+  catch (e) { btn.textContent = 'Отправить в группу'; alert('Не отправилось: ' + e.message); }
+  setTimeout(() => { btn.textContent = 'Отправить в группу'; btn.disabled = false; }, 2000);
+}
+function posvCopyText(btn) {
+  const t = posvText(_pv, posvCompare(_pv)), done = () => { btn.textContent = 'Скопировано ✓'; setTimeout(() => { btn.textContent = 'Копировать'; }, 1500); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(() => fallbackCopy(t, done)); else fallbackCopy(t, done);
 }
 
 // ---------- из чего сложилась сумма канала (нажатие на ishonch, Check Terminal…) ----------
@@ -4567,7 +4986,7 @@ async function endDay() {
   STORE_NAMES.forEach(n => { if (data[n]) snapshot[n] = JSON.parse(JSON.stringify(data[n])); });
   const snapsSep = {};
   STAFF_LIST.filter(s => s.separate).forEach(s => { snapsSep[s.code] = loadSepSnaps(s.code); });
-  history.push({ date: now.toISOString(), label: dayLabel(now), stores: snapshot, posModels: loadPosModels(), reports: reports.slice(), snaps: loadSnaps(), snapsSep: snapsSep, snapsJahon: loadSepSnaps('J'), snapsBilol: loadSepSnaps('J'), snapsEldor: loadSepSnaps('E'), snapsQuvonch: loadSepSnaps('Q'), snapsAbdulaziz: loadSepSnaps('A'), expenses: { items: expenses.items.slice(), inCash: !!expCfg.inCash }, cashChecks: cashChecks.slice(), cashOut: cashOut.slice() });
+  history.push({ date: now.toISOString(), label: dayLabel(now), stores: snapshot, posModels: loadPosModels(), reports: reports.slice(), snaps: loadSnaps(), snapsSep: snapsSep, snapsJahon: loadSepSnaps('J'), snapsBilol: loadSepSnaps('J'), snapsEldor: loadSepSnaps('E'), snapsQuvonch: loadSepSnaps('Q'), snapsAbdulaziz: loadSepSnaps('A'), expenses: { items: expenses.items.slice(), inCash: !!expCfg.inCash }, cashChecks: cashChecks.slice(), cashOut: cashOut.slice(), posChecks: posvChecks().map(posvSlim) });
 
   // обнуляем магазины и отчёты смены
   data = {};
@@ -4577,7 +4996,7 @@ async function endDay() {
   resetSnaps();
   resetSepReports();
   expenses = { items: [] };
-  cashChecks = []; saveCashChecks(); cashCounts = {}; saveCashCounts(); cashOut = []; saveCashOut();
+  cashChecks = []; saveCashChecks(); cashCounts = {}; saveCashCounts(); cashOut = []; saveCashOut(); posvSaveChecks([]); _pv = null;
   savePosModels([]);
   addDayRows();
 
@@ -6247,7 +6666,7 @@ function renderHistCash(day) {
     : '') + (out.length
     ? '<div class="rating-section-title" style="margin-top:20px;">Дополнительно сдать (не в накладной) — ' + fmt(Math.round(cashOutUsd(out) * 100) / 100) + '$</div>' +
       '<div class="cash-out" style="margin-top:0;">' + cashOutListHtml(out, false) + '</div>'
-    : '');
+    : '') + posvLogHtml(day.posChecks, false);
 }
 
 // ---------- проверка записей: без продавца / без цены / срочные ----------
@@ -8031,6 +8450,7 @@ function syncRefreshUI() {
       if (isOpen('ratingOverlay')) openRating();
       if (isOpen('statsOverlay')) renderStats();
       if (isOpen('cashOverlay')) renderCash();
+      if (isOpen('posvOverlay')) renderPosv();
       if (isOpen('checkOverlay')) renderCheck();
       if (isOpen('expOverlay')) renderExpenses();
       if (isOpen('manageOverlay')) { renderManageStores(); renderManageStaff(); }
