@@ -2049,7 +2049,7 @@ html.rd .chan-card { box-shadow: none !important; margin-top: 8px; cursor: point
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 10:55 · X-отчёт</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 11:00 · печать без пустых листов</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -4814,8 +4814,9 @@ function buildPageFor(storeData, dt, sheetCount, sheetIndex, storeName) {
 const PRINT_CSS =
       '* { box-sizing: border-box; margin: 0; padding: 0; }' +
       'body { font-family: "Times New Roman", serif; color: #000; }' +
-      '.page { width: 194mm; height: 281mm; overflow: hidden; }' +
-      '.page + .page { page-break-before: always; }' +
+      // высота с запасом: ровно 281mm в Safari не влезало, и после каждого листа выходил пустой
+      '.page { width: 194mm; height: 268mm; overflow: hidden; }' +
+      '.page + .page { page-break-before: always; break-before: page; }' +
       '.fit { transform-origin: top left; }' +
       '.logo { text-align: center; font-size: 22px; font-weight: 700; line-height: 1.1; }' +
       '.dateline { text-align: center; font-size: 14px; margin: 2px 0 8px; }' +
@@ -4842,6 +4843,8 @@ function printDocument(pages, title) {
           'var avail=pg.clientHeight;' +
           'var h=fit.scrollHeight;' +
           'if(h>avail){var s=avail/h; fit.style.transform="scale("+s+")"; fit.style.width=(100/s)+"%";}' +
+          // лист заканчивается там же, где таблица: пустой хвост больше не уходит на вторую страницу
+          'pg.style.height=Math.min(avail,Math.ceil(fit.getBoundingClientRect().height)+1)+"px";' +
         '});' +
         'setTimeout(function(){window.print();},150);' +
       '};' +
