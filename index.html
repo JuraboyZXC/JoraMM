@@ -4,6 +4,39 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <script>
+// ---------- профили: JoraMM работает со своими прежними ключами, SamTech — с ключами «p2:…» ----------
+window.MK = (function () {
+  const LIST = [{ id: 'joramm', name: 'JoraMM', brand: 'Makon Mobile', pfx: '' }, { id: 'samtech', name: 'SamTech', brand: 'SamTech', pfx: 'p2:' }];
+  // общее для устройства, а не для профиля
+  const COMMON = ['makon_theme_v1', 'makon_snow_v1', 'makon_sync_device_v1', 'makon_profile_v1', 'makon_pins_v1'];
+  const P = Storage.prototype, G = P.getItem, S = P.setItem, R = P.removeItem;
+  let id = null;
+  try { id = G.call(sessionStorage, 'makon_profile_v1') || G.call(localStorage, 'makon_profile_v1'); } catch (e) {}
+  const cur = LIST.find(x => x.id === id) || LIST[0];
+  const map = k => (typeof k === 'string' && k.startsWith('makon_') && !k.startsWith('makon_cloud_auth') && !COMMON.includes(k)) ? cur.pfx + k : k;
+  if (cur.pfx) {
+    P.getItem = function (k) { return G.call(this, this === localStorage ? map(k) : k); };
+    P.setItem = function (k, v) { return S.call(this, this === localStorage ? map(k) : k, v); };
+    P.removeItem = function (k) { return R.call(this, this === localStorage ? map(k) : k); };
+  }
+  document.documentElement.setAttribute('data-profile', cur.id);
+  return {
+    list: LIST, id: cur.id, name: cur.name, brand: cur.brand, pfx: cur.pfx, map: map,
+    // имена ключей только этого профиля, без приставки
+    keys: function () {
+      const out = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (cur.pfx) { if (k.startsWith(cur.pfx)) out.push(k.slice(cur.pfx.length)); } else if (!/^p\d+:/.test(k)) out.push(k);
+      }
+      return out;
+    },
+    raw: function (k) { return G.call(localStorage, k); },
+    choose: function (nid) { S.call(sessionStorage, 'makon_profile_v1', nid); S.call(localStorage, 'makon_profile_v1', nid); }
+  };
+})();
+</script>
+<script>
 // тема: применяем до отрисовки, чтобы не было белой вспышки
 (function () {
   function apply() {
@@ -1998,16 +2031,32 @@ html.rd .xr-v { white-space: nowrap; } html.rd .xr-v i { font-style: normal; col
   html.rd .xr-cols { grid-template-columns: minmax(0, 1fr); }
 }
 html.rd .chan-card { box-shadow: none !important; margin-top: 8px; cursor: pointer; }
+/* профили */
+@media (max-width: 640px) { html.rd #homeView .rd-hero-top > span:first-child { display: none; } html.rd #homeView .rd-prof { margin-left: auto; } }
+html.rd[data-profile="samtech"] { --rd-hero: linear-gradient(128deg, #064e4a 0%, #0b7a70 48%, #12a594 100%); }
+html.rd[data-profile="samtech"] .brand::before { content: "S"; display: inline-grid; place-items: center; background: linear-gradient(135deg, #0b7a70, #12a594); color: #fff; font-weight: 800; }
+html.rd[data-profile="samtech"] .brand .rd-word span { color: #0b8f82 !important; }
+.lk-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.lk-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 12px; border-radius: 16px; border: 1.5px solid var(--rd-border); background: var(--rd-surface); color: var(--rd-ink-2); font: 700 15px var(--rd-font); cursor: pointer; }
+.lk-card .lk-av { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 19px; font-weight: 800; background: linear-gradient(135deg, #0b3a8c, #1f6feb); }
+.lk-samtech .lk-av { background: linear-gradient(135deg, #0b7a70, #12a594); }
+.lk-card.on { border-color: #1f6feb; color: var(--rd-ink); background: color-mix(in srgb, #1f6feb 8%, var(--rd-surface)); }
+.lk-samtech.on { border-color: #12a594; background: color-mix(in srgb, #12a594 10%, var(--rd-surface)); }
+.lk-hint { font-size: 13px; line-height: 1.4; color: var(--rd-muted); margin-bottom: 10px; } .lk-hint:empty { display: none; }
+html.rd #loginInput2 { margin-top: 10px; }
 </style>
 </head>
 <body>
 <div class="login-overlay" id="loginOverlay">
   <div class="login-box">
     <div class="login-logo">Makon <span>Mobile</span></div>
-    <div class="login-sub">Добро пожаловать, Жора</div>
-    <input type="password" id="loginInput" placeholder="Пароль" onkeydown="if(event.key==='Enter')tryLogin()" autocomplete="off">
+    <div class="login-sub">Кто работает?</div>
+    <div class="lk-list" id="lockList"></div>
+    <div class="lk-hint" id="lockHint"></div>
+    <input type="password" id="loginInput" placeholder="PIN-код" onkeydown="if(event.key==='Enter')tryLogin()" autocomplete="off">
+    <input type="password" id="loginInput2" placeholder="Повторите PIN-код" style="display:none" onkeydown="if(event.key==='Enter')tryLogin()" autocomplete="off" inputmode="numeric">
     <div class="login-err" id="loginErr"></div>
-    <button class="login-btn" onclick="tryLogin()">Войти</button>
+    <button class="login-btn" id="loginBtn" onclick="tryLogin()">Войти</button>
   </div>
 </div>
 <div class="login-overlay" id="cloudOverlay">
@@ -2037,6 +2086,7 @@ html.rd .chan-card { box-shadow: none !important; margin-top: 8px; cursor: point
       <div class="menu-wrap" id="menuWrap">
         <button class="menu-btn" id="menuBtn" onclick="toggleMenu(event)"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Меню</button>
         <div class="menu-dropdown" id="menuDropdown">
+          <button class="menu-item rdi rdi-users" id="menuProf" onclick="switchProfile()">Сменить профиль</button>
           <button class="menu-item rdi rdi-store" onclick="openManagePanel('stores')">Управление магазинами</button>
           <button class="menu-item rdi rdi-users" onclick="openManagePanel('staff')">Сотрудники</button>
           <button class="menu-item rdi rdi-chart" onclick="openStats('shift')">Статистика</button>
@@ -2049,7 +2099,7 @@ html.rd .chan-card { box-shadow: none !important; margin-top: 8px; cursor: point
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 11:00 · печать без пустых листов</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 16:00 · профили JoraMM и SamTech</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -2062,7 +2112,7 @@ html.rd .chan-card { box-shadow: none !important; margin-top: 8px; cursor: point
     <div class="home-main">
     <div id="repReminder" class="rep-reminder" style="display:none;"></div>
     <div class="totals totals-3">
-      <div class="rd-hero-top"><span>Текущая смена</span><span class="rd-pill" id="heroDate"></span><span class="hero-h-all">все магазины</span></div>
+      <div class="rd-hero-top"><span>Текущая смена</span><span class="rd-pill" id="heroDate"></span><span class="rd-pill rd-prof" id="heroProf"></span><span class="hero-h-all">все магазины</span></div>
       <div class="total-card r">
         <div class="lbl">Расход</div>
         <div class="val" id="grandRashod">0$</div>
@@ -2440,6 +2490,9 @@ html.rd .chan-card { box-shadow: none !important; margin-top: 8px; cursor: point
       </div>
       <div class="st-note" style="margin-top:6px;">«Авто» — как на Mac / iPhone: темнеет, когда система переходит в тёмный режим.</div>
     </div>
+    <div class="field"><label>PIN-код профиля</label>
+      <button type="button" class="btn btn-ghost" style="width:100%;" onclick="closeSettings(); changePin()">Изменить PIN-код</button>
+    </div>
     <div class="field"><label>Снег</label>
       <div class="calc-modes" id="snowModes">
         <button type="button" class="calc-mode" data-s="off" onclick="setSnow('off')">Выключен</button>
@@ -2758,30 +2811,134 @@ function syncModalLock() {
 new MutationObserver(syncModalLock).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 setInterval(syncModalLock, 500);
 
-function tryLogin() {
-  const inp = document.getElementById('loginInput');
-  const err = document.getElementById('loginErr');
-  if (inp.value === APP_PASSWORD) {
-    try { sessionStorage.setItem(LOGIN_KEY, '1'); } catch (e) {}
-    err.textContent = '';
-    showApp();
-    if (typeof cloudAskAfterPin === 'function') cloudAskAfterPin();
-  } else {
-    err.textContent = 'Неверный пароль';
-    inp.value = '';
-    inp.focus();
+// ---------- PIN-коды профилей ----------
+// в коде PIN нет: хранится только его отпечаток (хеш) — в облаке и копия на устройстве
+const PINS_LOCAL = 'makon_pins_v1', PINS_CLOUD = 'app:pins';
+function sha256(str) {
+  const K = sha256.K || (sha256.K = (() => { const r = []; let n = 2; while (r.length < 64) { let p = true; for (let i = 2; i * i <= n; i++) if (n % i === 0) { p = false; break; } if (p) r.push((Math.cbrt(n) % 1) * 4294967296 | 0); n++; } return r; })());
+  let h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19].map(x => x | 0);
+  const u = unescape(encodeURIComponent(str)), l = u.length, w = new Int32Array(((l + 8 >> 6) + 1) * 16);
+  for (let i = 0; i < l; i++) w[i >> 2] |= u.charCodeAt(i) << (24 - i % 4 * 8);
+  w[l >> 2] |= 0x80 << (24 - l % 4 * 8); w[w.length - 1] = l * 8;
+  const W = new Int32Array(64), rr = (x, n) => x >>> n | x << 32 - n;
+  for (let o = 0; o < w.length; o += 16) {
+    let [a, b, c, d, e, f, g, k] = h;
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) W[i] = w[o + i];
+      else { const x = W[i - 15], y = W[i - 2]; W[i] = W[i - 16] + (rr(x, 7) ^ rr(x, 18) ^ x >>> 3) + W[i - 7] + (rr(y, 17) ^ rr(y, 19) ^ y >>> 10) | 0; }
+      const t1 = k + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + (e & f ^ ~e & g) + K[i] + W[i] | 0, t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+      k = g; g = f; f = e; e = d + t1 | 0; d = c; c = b; b = a; a = t1 + t2 | 0;
+    }
+    h = [h[0] + a | 0, h[1] + b | 0, h[2] + c | 0, h[3] + d | 0, h[4] + e | 0, h[5] + f | 0, h[6] + g | 0, h[7] + k | 0];
   }
+  return h.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
 }
+function pinHash(pin, salt) { let h = salt + '|' + pin; for (let i = 0; i < 4000; i++) h = sha256(h + salt); return h; }
+function pinMake(pin) { const a = new Uint8Array(12); crypto.getRandomValues(a); const salt = Array.from(a, x => x.toString(16).padStart(2, '0')).join(''); return { salt: salt, hash: pinHash(pin, salt), num: /^\d+$/.test(pin) }; }
+function pinOk(rec, pin) { return !!rec && pinHash(pin, rec.salt) === rec.hash; }
+let _pins = {}, _pinsReady = false;
+try { _pins = JSON.parse(localStorage.getItem(PINS_LOCAL) || '{}') || {}; } catch (e) { _pins = {}; }
+async function pinsLoad() {
+  try {
+    const { data: row, error } = await sync.client.from('kv').select('value').eq('key', PINS_CLOUD).maybeSingle();
+    if (error) return false;
+    _pins = row ? (JSON.parse(row.value) || {}) : {};
+    localStorage.setItem(PINS_LOCAL, JSON.stringify(_pins));
+    _pinsReady = true; return true;
+  } catch (e) { return false; }
+}
+async function pinSave(id, pin) {
+  if (!sync.user || !(await pinsLoad())) throw new Error('Нет связи с облаком');
+  const next = Object.assign({}, _pins, { [id]: pinMake(pin) });
+  const { error } = await sync.client.from('kv').upsert({ key: PINS_CLOUD, value: JSON.stringify(next), device: sync.device });
+  if (error) throw error;
+  _pins = next; localStorage.setItem(PINS_LOCAL, JSON.stringify(_pins));
+}
+function macPass(id) { return id === 'joramm' && !!APP_PASSWORD; }   // прежний пароль на Mac остаётся рабочим
 
-function logout() {
-  try { sessionStorage.removeItem(LOGIN_KEY); } catch (e) {}
-  const inp = document.getElementById('loginInput');
-  if (inp) inp.value = '';
-  document.getElementById('loginErr').textContent = '';
+let _lockId = MK.id, _lockMode = 'enter', _lockBad = 0, _lockUntil = 0, _pinChange = false;
+function lockModeOf(id) { return _pins[id] || macPass(id) ? 'enter' : (_pinsReady ? 'create' : 'offline'); }
+function renderLock() {
+  _lockMode = _pinChange ? 'create' : lockModeOf(_lockId);
+  const p = MK.list.find(x => x.id === _lockId), $ = id => document.getElementById(id);
+  $('lockList').innerHTML = MK.list.map(x => '<button type="button" class="lk-card lk-' + x.id + (x.id === _lockId ? ' on' : '') + '" onclick="lockPick(\'' + x.id + '\')"><span class="lk-av">' + x.name.charAt(0) + '</span>' + x.name + '</button>').join('');
+  $('lockHint').textContent = _lockMode === 'create' ? (_pinChange ? 'Новый PIN-код для ' + p.name : 'Первый вход в ' + p.name + ': придумайте PIN-код, не меньше 4 цифр') : _lockMode === 'offline' ? 'Для первого входа в ' + p.name + ' нужно облако' : '';
+  $('loginInput').style.display = _lockMode === 'offline' ? 'none' : '';
+  $('loginInput2').style.display = _lockMode === 'create' ? '' : 'none';
+  $('loginInput').placeholder = _lockMode === 'create' ? 'Новый PIN-код' : 'PIN-код ' + p.name;
+  if (_lockMode === 'create' || (_pins[_lockId] && _pins[_lockId].num && !macPass(_lockId))) $('loginInput').setAttribute('inputmode', 'numeric'); else $('loginInput').removeAttribute('inputmode');
+  $('loginBtn').textContent = _lockMode === 'create' ? 'Сохранить PIN и войти' : _lockMode === 'offline' ? 'Войти в облако' : 'Войти';
+}
+function lockPick(id) {
+  _lockId = id; _pinChange = false; lockClear(); renderLock();
+  const i = document.getElementById('loginInput'); if (i && i.style.display !== 'none') i.focus();
+}
+function lockClear() { ['loginInput', 'loginInput2'].forEach(i => { document.getElementById(i).value = ''; }); document.getElementById('loginErr').textContent = ''; }
+function lockShow() {
   document.getElementById('appWrap').style.display = 'none';
   const mb = document.getElementById('mbar'); if (mb) mb.style.display = 'none';
+  document.querySelectorAll('.overlay.open').forEach(o => o.classList.remove('open'));
+  lockClear(); renderLock();
   document.getElementById('loginOverlay').style.display = 'flex';
-  setTimeout(() => { if (inp) inp.focus(); }, 100);
+  setTimeout(() => { const i = document.getElementById('loginInput'); if (i && i.style.display !== 'none') i.focus(); }, 100);
+}
+function lockOpened() {
+  let v = null; try { v = sessionStorage.getItem(LOGIN_KEY); } catch (e) {}
+  return v === MK.id || (v === '1' && macPass(MK.id));
+}
+async function lockEnter(id) {
+  try { sessionStorage.setItem(LOGIN_KEY, id); } catch (e) {}
+  _lockBad = 0; _pinChange = false; lockClear();
+  if (id !== MK.id) {   // другой профиль — открываем программу заново уже с его данными
+    try { await Promise.race([syncPushDirty(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
+    MK.choose(id); location.reload(); return;
+  }
+  MK.choose(id); showApp();
+  if (typeof cloudAskAfterPin === 'function') cloudAskAfterPin();
+}
+async function tryLogin() {
+  const inp = document.getElementById('loginInput'), inp2 = document.getElementById('loginInput2'), err = document.getElementById('loginErr'), btn = document.getElementById('loginBtn');
+  const id = _lockId, pin = inp.value;
+  err.textContent = '';
+  if (_lockMode === 'offline') { if (sync.client && !sync.user) cloudShow(false); else err.textContent = 'Нет связи с облаком. Проверьте интернет.'; return; }
+  if (_lockMode === 'create') {
+    if (!/^\d{4,}$/.test(pin)) { err.textContent = 'PIN — только цифры, не меньше 4'; inp.focus(); return; }
+    if (pin !== inp2.value) { err.textContent = 'PIN-коды не совпали'; inp2.value = ''; inp2.focus(); return; }
+    btn.disabled = true;
+    try {
+      const change = _pinChange;
+      if (!change && await pinsLoad() && _pins[id]) { renderLock(); err.textContent = 'PIN уже создан на другом устройстве — введите его'; lockClear2(); btn.disabled = false; return; }
+      await pinSave(id, pin); btn.disabled = false; await lockEnter(id); if (change) showToast('PIN-код изменён');
+    } catch (e) { err.textContent = 'Не сохранилось: ' + ((e && e.message) || e); }
+    btn.disabled = false; return;
+  }
+  const wait = Math.ceil((_lockUntil - Date.now()) / 1000);
+  if (wait > 0) { err.textContent = 'Слишком много попыток. Подождите ' + wait + ' сек'; return; }
+  if (!pin) { inp.focus(); return; }
+  const mac = macPass(id) && pin === APP_PASSWORD;
+  if (mac || pinOk(_pins[id], pin)) {
+    // пароль с Mac становится PIN-кодом JoraMM и на телефоне
+    if (mac && _pinsReady && !_pins[id]) pinSave(id, pin).catch(() => {});
+    await lockEnter(id);
+  } else {
+    if (++_lockBad >= 5) { _lockUntil = Date.now() + 30000; _lockBad = 0; }
+    err.textContent = 'Неверный PIN-код'; inp.value = ''; inp.focus();
+  }
+}
+function lockClear2() { ['loginInput', 'loginInput2'].forEach(i => { document.getElementById(i).value = ''; }); }
+function logout() {
+  try { sessionStorage.removeItem(LOGIN_KEY); } catch (e) {}
+  _pinChange = false; _lockId = MK.id; lockShow();
+}
+function switchProfile() {
+  closeMenu(); logout();
+  lockPick((MK.list.find(x => x.id !== MK.id) || MK.list[0]).id);
+}
+function changePin() {
+  const old = prompt('Введите текущий PIN-код профиля ' + MK.name + ':'); if (old == null) return;
+  if (!(pinOk(_pins[MK.id], old) || (macPass(MK.id) && old === APP_PASSWORD))) { alert('Неверный PIN-код'); return; }
+  if (!sync.user) { alert('Сначала войдите в облако.'); return; }
+  _lockId = MK.id; _pinChange = true; lockShow();
 }
 
 // если уже входили в этой сессии — не спрашиваем снова
@@ -2789,12 +2946,11 @@ function logout() {
   // без пароля (телефон, открыт по ссылке) вход — через облако
   if (!APP_PASSWORD) {
     document.getElementById('loginOverlay').style.display = 'none';
-    document.querySelectorAll('.logout-btn').forEach(b => { b.style.display = 'none'; });
+    renderLock();
     return;
   }
-  let ok = false;
-  try { ok = sessionStorage.getItem(LOGIN_KEY) === '1'; } catch (e) {}
-  if (ok) {
+  renderLock();
+  if (lockOpened()) {
     showApp();
   } else {
     setTimeout(() => { const i = document.getElementById('loginInput'); if (i) i.focus(); }, 100);
@@ -2802,11 +2958,11 @@ function logout() {
 })();
 
 const ROWS_PER_SHEET = 41;
-const DEFAULT_STORE_NAMES = ['Makon Mobile 1', 'Makon Mobile 2', 'Ostravok 1', 'Loko Mobile', 'SamTech'];
+const DEFAULT_STORE_NAMES = MK.id === 'samtech' ? ['SamTech'] : ['Makon Mobile 1', 'Makon Mobile 2', 'Ostravok 1', 'Loko Mobile', 'SamTech'];
 let STORE_NAMES = DEFAULT_STORE_NAMES.slice();
 
 const LEGACY_SEPARATE_CODES = ['J', 'E', 'Q', 'A'];
-const DEFAULT_STAFF = [
+const DEFAULT_STAFF = MK.id === 'samtech' ? [] : [
   { code: 'N', name: 'Нодир ака',  separate: false },
   { code: 'E', name: 'Элдор ака',  separate: true },
   { code: 'Q', name: 'Кувонч ака', separate: true },
@@ -3087,13 +3243,10 @@ function renderBackupStatus() {
 }
 
 function downloadBackup() {
-  const payload = { app: 'makon-nakladnye', version: 1, created: new Date().toISOString(), keys: {} };
+  const payload = { app: 'makon-nakladnye', version: 1, profile: MK.id, created: new Date().toISOString(), keys: {} };
   BACKUP_KEYS.forEach(k => { const v = lsGet(k); if (v != null) payload.keys[k] = v; });
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && /^makon_(copybase|snaps)_sep_/.test(k)) payload.keys[k] = lsGet(k);
-    }
+    MK.keys().forEach(k => { if (/^makon_(copybase|snaps)_sep_/.test(k)) payload.keys[k] = lsGet(k); });
   } catch (e) {}
   // главное берём из памяти страницы — даже если браузер не смог сохранить, в бэкап попадёт
   payload.keys[STORAGE_KEY] = JSON.stringify(data);
@@ -3110,7 +3263,7 @@ function downloadBackup() {
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
   const d = new Date();
   const p = x => String(x).padStart(2, '0');
-  const name = 'makon-backup-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + '.json';
+  const name = (MK.id === 'samtech' ? 'samtech' : 'makon') + '-backup-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + '.json';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -3131,6 +3284,8 @@ function restoreBackup(input) {
     if (!payload || payload.app !== 'makon-nakladnye' || !payload.keys || !payload.keys['makon_stores_v2']) {
       alert('Это не бэкап накладных Makon Mobile.'); return;
     }
+    const from = MK.list.find(x => x.id === (payload.profile || 'joramm')) || MK.list[0];
+    if (from.id !== MK.id) { alert('Этот файл — копия профиля ' + from.name + ', а открыт ' + MK.name + '. Сначала смените профиль.'); return; }
     let days = 0;
     try { days = JSON.parse(payload.keys['makon_history_v1'] || '[]').length; } catch (e) {}
     const when = new Date(payload.created);
@@ -3327,7 +3482,7 @@ const TG_CHAT_KEY = 'makon_tg_chat_v1';
 function tgChat() { try { const c = JSON.parse(localStorage.getItem(TG_CHAT_KEY) || 'null'); return c && c.id ? c : null; } catch (e) { return null; } }
 async function tgCall(action, extra) {
   if (!sync.client || !sync.user) throw new Error('Сначала войдите в облако: Меню → ☁ Облако');
-  const { data: r, error } = await sync.client.functions.invoke('tg-send', { body: Object.assign({ action: action }, extra || {}) });
+  const { data: r, error } = await sync.client.functions.invoke('tg-send', { body: Object.assign({ action: action, profile: MK.id }, extra || {}) });
   if (error) {
     let msg = error.message || String(error);
     try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) {}
@@ -3696,7 +3851,7 @@ function printXReport() {
   const L = 'style="text-align:left"';
   const tbl = (t, head, rows) => '<div class="subname" style="font-weight:700;font-size:15px;margin:14px 0 5px;">' + t + '</div><table><thead><tr>' + head.map((h, i) => '<th' + (i ? ' style="width:22%"' : '') + '>' + h + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map((c, i) => '<td' + (i ? '' : ' ' + L) + '>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
   const dateLine = '``<u>&nbsp;' + x.at.getDate() + '&nbsp;</u>`` ' + MONTHS_UZ[x.at.getMonth()] + ' &nbsp;&nbsp; ' + x.at.getFullYear() + 'год &nbsp;&nbsp; ' + hhmm(x.at);
-  printDocument('<section class="page"><div class="fit"><div class="logo">Makon Mobile — X-отчёт</div><div class="dateline">' + dateLine + '</div>' +
+  printDocument('<section class="page"><div class="fit"><div class="logo">' + esc(MK.brand) + ' — X-отчёт</div><div class="dateline">' + dateLine + '</div>' +
     '<div style="text-align:center;font-size:12px;">Промежуточный отчёт, смена не закрыта. Не фискальный документ.</div>' +
     tbl('Итоги смены', ['Показатель', 'Значение'], [['Продаж', x.n + ' шт'], ['Расход', fmt(x.r) + '$'], ['Приход', fmt(x.p) + '$'], ['<b>ИТОГ</b>', '<b>' + fmt(x.total) + '$</b>']]) +
     tbl('Оплаты по каналам', ['Канал', 'Кол-во', 'Сумма'], x.channels.map(c => [esc(c.name), c.n, fmt(c.sum) + '$'])) +
@@ -4796,7 +4951,7 @@ function buildSheetRows(s) {
 
 // dt — объект Date для даты в шапке
 function buildPageFor(storeData, dt, sheetCount, sheetIndex, storeName) {
-  const title = storeName || 'Makon Mobile';
+  const title = storeName || MK.brand;
   const dateLine = '``<u>&nbsp;' + dt.getDate() + '&nbsp;</u>`` ' + MONTHS_UZ[dt.getMonth()] + ' &nbsp;&nbsp;&nbsp;&nbsp; ' + dt.getFullYear() + 'год';
   return '<section class="page"><div class="fit">' +
       '<div class="logo">' + esc(title) + '</div>' +
@@ -5312,6 +5467,9 @@ document.getElementById('overlay').addEventListener('click', e => {
 document.getElementById('today').textContent = new Date().toLocaleDateString('ru-RU', {
   day: '2-digit', month: 'long', year: 'numeric'
 });
+document.getElementById('heroProf').textContent = MK.name;
+document.getElementById('menuProf').textContent = 'Профиль: ' + MK.name;
+if (MK.id === 'samtech') document.querySelector('.masthead .rd-word').innerHTML = 'Sam<span>Tech</span>';
 (function () { const hd = document.getElementById('heroDate'); if (hd) hd.textContent = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.?$/, ''); })();
 
 // ---------- расходы продавцов (Bonus / Service / Moxitto) ----------
@@ -5517,7 +5675,7 @@ function printExpenses(exp, dt, recv) {
 
   const dateLine = '``<u>&nbsp;' + dt.getDate() + '&nbsp;</u>`` ' + MONTHS_UZ[dt.getMonth()] + ' &nbsp;&nbsp;&nbsp;&nbsp; ' + dt.getFullYear() + 'год';
   const page = '<section class="page"><div class="fit">' +
-    '<div class="logo">Makon Mobile</div>' +
+    '<div class="logo">' + esc(MK.brand) + '</div>' +
     '<div class="dateline">' + dateLine + '</div>' +
     (items.length ? '<div class="subname" style="font-weight:700;font-size:16px;margin:6px 0 6px;">Расходы продавцов (Bonus / Service / Moxitto)</div>' + sum : '') +
     recvPrintHtml(recv) +
@@ -6896,9 +7054,9 @@ function strBytes(x) { for (let i = 0; i < x.length; i++) if (x.charCodeAt(i) > 
 function localUsage() {
   let used = 0, hist = 0;
   for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i), v = localStorage.getItem(k) || '';
+    const k = localStorage.key(i), v = MK.raw(k) || '';
     const b = strBytes(k) + strBytes(v); used += b;
-    if (k === HISTORY_KEY) hist = b;
+    if (k === MK.pfx + HISTORY_KEY) hist = b;
   }
   return { used, hist, pct: Math.round(used / LOCAL_QUOTA * 100) };
 }
@@ -7298,9 +7456,9 @@ function drawStatsImage() {
   ctx.fillStyle = '#ece9e0'; ctx.fillRect(0, 0, W, H);
   // шапка
   ctx.fillStyle = '#16181d'; ctx.font = '900 30px ' + F;
-  ctx.fillText('Makon', PAD, 50);
-  const mw = ctx.measureText('Makon ').width;
-  ctx.fillStyle = '#1f6feb'; ctx.fillText('Mobile', PAD + mw, 50);
+  ctx.fillText(MK.id === 'samtech' ? 'Sam' : 'Makon', PAD, 50);
+  const mw = ctx.measureText(MK.id === 'samtech' ? 'Sam' : 'Makon ').width;
+  ctx.fillStyle = '#1f6feb'; ctx.fillText(MK.id === 'samtech' ? 'Tech' : 'Mobile', PAD + mw, 50);
   const logoW = mw + ctx.measureText('Mobile').width;
   ctx.fillStyle = '#16181d'; ctx.font = '700 18px ' + F;
   const ttl = 'Рейтинг продавцов';
@@ -7647,7 +7805,7 @@ function isSyncKey(k) {
 }
 function syncLocalKeys() {
   const out = [];
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (isSyncKey(k)) out.push(k); } } catch (e) {}
+  try { MK.keys().forEach(k => { if (isSyncKey(k)) out.push(k); }); } catch (e) {}
   return out;
 }
 function syncDirty() { try { return JSON.parse(localStorage.getItem(SYNC_DIRTY_KEY) || '[]') || []; } catch (e) { return []; } }
@@ -7693,8 +7851,8 @@ async function syncPush(k) {
   if (!sync.ready || !sync.client) return false;
   const units = syncUnits(k).filter(u => sync.lastPushed[u.key] !== u.value);
   try {
-    const up = units.filter(u => u.value != null).map(u => ({ key: u.key, value: u.value, device: sync.device }));
-    const del = units.filter(u => u.value == null).map(u => u.key);
+    const up = units.filter(u => u.value != null).map(u => ({ key: MK.pfx + u.key, value: u.value, device: sync.device }));
+    const del = units.filter(u => u.value == null).map(u => MK.pfx + u.key);
     if (up.length) { const { error } = await sync.client.from('kv').upsert(up); if (error) throw error; }
     if (del.length) { const { error } = await sync.client.from('kv').delete().in('key', del); if (error) throw error; }
     units.forEach(u => { sync.lastPushed[u.key] = u.value; });
@@ -7731,6 +7889,11 @@ function syncApplyRow(key, value) {
   } catch (e) { console.error('sync apply', key, e); }
   sync.applying = false;
 }
+// ключ облака -> ключ программы; чужой профиль и служебные строки -> null
+function syncOwnKey(ck) {
+  if (MK.pfx) { if (!ck.startsWith(MK.pfx)) return null; ck = ck.slice(MK.pfx.length); }
+  return ck.startsWith('store:') || isSyncKey(ck) ? ck : null;
+}
 function syncLocalKeyOf(cloudKey) { return cloudKey.startsWith('store:') ? STORAGE_KEY : cloudKey; }
 function syncLocalHasData() {
   try {
@@ -7743,8 +7906,11 @@ function syncLocalHasData() {
 
 // полная сверка с облаком: при входе, при возвращении в программу, после потери сети
 async function syncPullAll(first) {
-  const { data: rows, error } = await sync.client.from('kv').select('key,value').limit(10000);
+  // только строки своего профиля
+  const q = sync.client.from('kv').select('key,value').limit(10000);
+  const { data: got, error } = await (MK.pfx ? q.like('key', MK.pfx + '%') : q.not('key', 'like', 'p2:%'));
   if (error) throw error;
+  const rows = (got || []).map(r => ({ key: syncOwnKey(r.key), value: r.value })).filter(r => r.key);
   let meta = null;
   try { meta = localStorage.getItem(SYNC_META_KEY); } catch (e) {}
   // устройство ещё ни разу не синхронизировалось: его «правки» до входа (пустые магазины по умолчанию) не считаем
@@ -7814,12 +7980,13 @@ function syncSubscribe() {
   sync.channel = sync.client.channel('kv-changes')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'kv' }, async (p) => {
       const n = p.new || {}, o = p.old || {};
-      const key = n.key || o.key;
+      const ck = n.key || o.key, key = ck ? syncOwnKey(ck) : null;
+      if (ck === PINS_CLOUD) { pinsLoad(); return; }
       if (!key || n.device === sync.device) return;
       if (sync.timers[syncLocalKeyOf(key)]) return;   // мы как раз правим это место — наша версия уйдёт следом
       let value = null;
       if (p.eventType !== 'DELETE') {
-        const { data: row, error } = await sync.client.from('kv').select('value').eq('key', key).maybeSingle();
+        const { data: row, error } = await sync.client.from('kv').select('value').eq('key', ck).maybeSingle();
         if (error) return;
         value = row ? row.value : null;
       }
@@ -7940,7 +8107,11 @@ async function cloudAfterLogin(user) {
   }
   sync.user = user;
   cloudHide();
-  if (!APP_PASSWORD) showApp();   // на Mac пароль входа остаётся
+  await pinsLoad();
+  if (macPass('joramm') && _pinsReady && !_pins.joramm && lockOpened() && MK.id === 'joramm') pinSave('joramm', APP_PASSWORD).catch(() => {});
+  if (lockOpened()) showApp();
+  else if (document.getElementById('loginOverlay').style.display !== 'none' && document.getElementById('loginInput').value) { /* уже вводят PIN — не мешаем */ }
+  else lockShow();
   syncSetStatus('pending');
   return syncStart();
 }
