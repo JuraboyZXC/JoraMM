@@ -1976,6 +1976,8 @@ html.rd .gs-kind { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; fo
 html.rd .gs-kind.r { background: linear-gradient(180deg, #2d7bf4, #1d68e4); }
 html.rd .gs-kind.p { background: linear-gradient(180deg, #f2702a, #e3560c); }
 html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
+html.rd :is(#homeView, #historyView) .channel-chip { cursor: pointer; }
+html.rd .chan-card { box-shadow: none !important; margin-top: 8px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -2027,7 +2029,7 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 28.12.2026, 11:45 · снег копится медленно</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 10:35 · список оплат по нажатию</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -2447,6 +2449,16 @@ html.rd .gs-loc { font-size: 12px; color: var(--rd-muted); }
     <div id="recvBody"></div>
     <div class="modal-actions" style="margin-top:14px;">
       <button type="button" class="btn btn-ghost" onclick="closeRecv()">Закрыть</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="chanOverlay" onclick="if(event.target===this)closeChan()">
+  <div class="modal" style="max-width:620px;">
+    <h2 class="rdh rdi-cash" id="chanTitle" style="--c:#1f6feb">Оплаты</h2>
+    <div class="sub" id="chanSub"></div>
+    <div id="chanBody"></div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-ghost" onclick="closeChan()">Закрыть</button>
     </div>
   </div>
 </div>
@@ -3568,7 +3580,7 @@ function channelTotals(stores, names) {
   });
   return { sum: sum, cnt: cnt };
 }
-function channelsHtml(stores, names) {
+function channelsHtml(stores, names, kind) {
   const sum = {}, cnt = {};
   PRIHOD_CHANNELS.forEach(c => { sum[c.name] = 0; cnt[c.name] = 0; });
   (names || Object.keys(stores || {})).forEach(name => {
@@ -3587,12 +3599,75 @@ function channelsHtml(stores, names) {
     });
   });
   return PRIHOD_CHANNELS.map(c =>
-    '<div class="channel-chip ' + c.cls + (sum[c.name] ? '' : ' rd-zero') + '">' +
+    '<div class="channel-chip ' + c.cls + (sum[c.name] ? '' : ' rd-zero') + '" role="button" tabindex="0" title="Показать записи" onclick="openChan(\'' + c.name + '\',\'' + (kind || 'cur') + '\')" onkeydown="if(event.key===\'Enter\')this.click()">' +
       '<span class="clabel" title="' + esc(c.name) + '">' + esc(c.name) + '</span>' +
       '<span class="cline"><span class="camount">' + fmt(sum[c.name]) + '$</span>' +
       '<span class="ccount">' + cnt[c.name] + ' шт</span></span>' +
     '</div>'
   ).join('');
+}
+
+// ---------- из чего сложилась сумма канала (нажатие на ishonch, Check Terminal…) ----------
+const CHAN_COLORS = { 'ch-green': '#12a150', 'ch-orange': '#ea6a1a', 'ch-teal': '#0f9b8e', 'ch-blue': '#1f6feb', 'ch-purple': '#6d3bc4' };
+function chanMatch(c, text) {
+  const m = String(text || '').toLowerCase();
+  return m.includes(c.anchor) && !(c.exclude && m.includes(c.exclude)) && !(c.require && !m.includes(c.require));
+}
+function chanEntries(c, stores, names) {
+  const out = [];
+  (names || storeKeysOf(stores)).forEach(name => {
+    const st = stores && stores[name];
+    if (!st || !Array.isArray(st.sheets)) return;
+    const sales = [];
+    st.sheets.forEach(sh => (sh.rashod || []).forEach(e => sales.push({ e: e, sum: (e.price || 0) * (e.qty || 1), used: false })));
+    const mine = [];
+    st.sheets.forEach((sh, si) => (sh.prihod || []).forEach((e, j) => {
+      if (chanMatch(c, e.model)) mine.push({ e: e, store: name, si: si, r: ROWS_PER_SHEET - j, sum: (e.price || 0) * (e.qty || 1), sale: null, sure: false });
+    }));
+    // продажа, к которой относится оплата: сначала где в «Откуда» указан этот канал, потом просто та же сумма
+    [true, false].forEach(sure => mine.forEach(x => {
+      if (x.sale || !x.sum) return;
+      const fit = sales.filter(q => !q.used && q.sum === x.sum && (sure ? chanMatch(c, q.e.source) : !String(q.e.source || '').trim()));
+      if (!fit.length || (!sure && fit.length > 1)) return;
+      fit[0].used = true; x.sale = fit[0].e; x.sure = sure;
+    }));
+    out.push(...mine);
+  });
+  return out;
+}
+let _chanRows = [], _chanKind = 'cur';
+function openChan(chName, kind) {
+  const c = PRIHOD_CHANNELS.find(x => x.name === chName); if (!c) return;
+  const day = kind === 'hist' ? history[window._histIndex] : null;
+  if (kind === 'hist' && !day) return;
+  _chanKind = kind;
+  _chanRows = day ? chanEntries(c, day.stores, storeKeysOf(day.stores)) : chanEntries(c, data, STORE_NAMES);
+  const t = document.getElementById('chanTitle');
+  t.textContent = c.name; t.style.setProperty('--c', CHAN_COLORS[c.cls] || '#1f6feb');
+  document.getElementById('chanSub').textContent = (day ? 'Смена: ' + (day.label || '') : 'Текущая смена') + ' · ' + _chanRows.length + ' шт · ' + fmt(_chanRows.reduce((a, x) => a + x.sum, 0)) + '$';
+  document.getElementById('chanBody').innerHTML = _chanRows.length ? _chanRows.map((x, i) => {
+    const src = String(x.e.source || '').trim(), s = x.sale;
+    return '<div class="gs-card p cur chan-card" onclick="openChanRow(' + i + ')">' +
+      '<div class="gs-where"><span class="gs-day">' + esc(x.store) + '</span><span class="gs-loc">лист ' + (x.si + 1) + ', строка ' + x.r + '</span></div>' +
+      '<div class="gs-model">' + esc(x.e.model) + ' — ' + fmt(x.sum) + '$</div>' +
+      (src ? '<div class="gs-meta">Откуда: <b>' + esc(src) + '</b></div>' : '') +
+      (s ? '<div class="gs-meta">' + (x.sure ? 'Продажа: ' : 'Похоже, за продажу: ') + '<b>' + esc(s.model) + '</b>' + (s.seller ? ' · Продавец: <b>' + esc(SELLER_NAMES[sellerLetter(s.seller)] || s.seller) + '</b>' : '') + '</div>' : '') +
+    '</div>';
+  }).join('') + '<div class="st-note">Нажмите на запись — откроется накладная на этой строке.</div>' : '<div class="st-empty">За эту смену записей «' + esc(c.name) + '» нет.</div>';
+  document.getElementById('chanOverlay').classList.add('open');
+}
+function closeChan() { document.getElementById('chanOverlay').classList.remove('open'); }
+function openChanRow(i) {
+  const x = _chanRows[i]; if (!x) return;
+  closeChan();
+  if (_chanKind === 'hist') {
+    const loc = x.store + '|' + x.si + '|' + x.r;
+    flashRow(Array.from(document.querySelectorAll('#histStores tr[data-loc]')).find(t => t.dataset.loc === loc));
+  } else {
+    if (!data[x.store]) return;
+    data[x.store].current = x.si; openStore(x.store);
+    flashRow(Array.from(document.querySelectorAll('#rows tr')).find(t => +t.dataset.r === x.r));
+  }
 }
 
 // подсчёт рейтинга моделей по набору магазинов
@@ -4264,7 +4339,7 @@ function openHistoryDay(index) {
   document.getElementById('histD').innerHTML = rdMoney(s.sumR - s.sumP + s.credit);
   rdFitVals();
   const hcb = document.getElementById('histChannelsBar');
-  if (hcb) hcb.innerHTML = channelsHtml(day.stores, storeKeysOf(day.stores));
+  if (hcb) hcb.innerHTML = channelsHtml(day.stores, storeKeysOf(day.stores), 'hist');
   const hrb = document.getElementById('histRecvBar');
   if (hrb) hrb.innerHTML = recvBarHtml(recvCollect(day.stores, storeKeysOf(day.stores)), 'hist');
   const hpb = document.getElementById('histPosBar');
@@ -5096,6 +5171,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
+    if (document.getElementById('chanOverlay').classList.contains('open')) { closeChan(); return; }
     closeMenu();
     closeModal();
     closeManagePanel();
