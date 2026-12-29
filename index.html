@@ -2123,7 +2123,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 17:30 · сверка с Makon POS</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 17:25 · сверка: касса — программа</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -4156,10 +4156,14 @@ function posvText(pv, res) {
     res.bad ? '⚠️ Есть расхождения: ' + res.bad : '✅ Всё сходится', ''];
   res.rows.forEach(r => {
     if (r.st === 'none') return;
-    if (r.st === 'ok') { const n = r.invN && (r.posN == null || r.posN === r.invN) ? r.invN : r.posN; L.push('✅ ' + r.label + ': ' + fmt(r.pos) + '$' + (n ? ' · ' + n + ' шт' : '')); }
-    else { L.push('⚠️ ' + r.label + ': накладная ' + fmt(r.inv) + '$, POS ' + fmt(r.pos) + '$ — ' + pvDiffText(r)); r.why.forEach(w => L.push('   • ' + w)); }
+    const n = r.posN || (r.st === 'ok' ? r.invN : 0);
+    L.push((r.k === 'kassa' ? 'В кассе' : r.label) + (n ? ' · ' + n + ' шт' : ''),
+      'касса ' + fmt(r.pos) + '$ — программа ' + fmt(r.inv) + '$',
+      r.st === 'ok' ? '✅ сходится' : '❌ не сходится: ' + pvDiffText(r).replace('в накладной', 'в программе'));
+    r.why.forEach(w => L.push('• ' + w));
+    L.push('');
   });
-  return L.join('\n');
+  return L.join('\n').trim();
 }
 
 // --- окно ---
