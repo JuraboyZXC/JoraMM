@@ -2123,7 +2123,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 17:25 · сверка: касса — программа</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 19:10 · сверка без расходов и выкупов</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -4045,7 +4045,7 @@ function posvSource(target) {
   return { stores: data, names: STORE_NAMES, ex: expenses };
 }
 function pvInvoice(src) {
-  const inv = { sales: [], pay: [], r: 0, p: 0, credit: 0, ex: expTotal(src.ex) };
+  const inv = { sales: [], pay: [], r: 0, p: 0, credit: 0 };
   src.names.forEach(name => {
     const st = src.stores[name]; if (!st || !Array.isArray(st.sheets)) return;
     st.sheets.forEach((sh, si) => ['rashod', 'prihod'].forEach(k => (sh[k] || []).forEach((e, j) => {
@@ -4055,7 +4055,7 @@ function pvInvoice(src) {
       if (k === 'rashod') { inv.sales.push(x); inv.r += sum; } else { inv.pay.push(x); inv.p += sum; }
     })));
   });
-  inv.cash = inv.r - inv.p + inv.credit - inv.ex;
+  inv.cash = inv.r - inv.p + inv.credit;   // как «Итог» на главной; расходы продавцов сюда не входят
   return inv;
 }
 // продавцы: в POS латиницей (Jaxongir), в накладной — «Жахон ака»
@@ -4140,11 +4140,10 @@ function posvCompare(pv) {
       });
     }
   }
-  if (pos.outs != null) add('outs', 'Выкупы и расходы', inv.p - chanSum, null, pos.outs, null);
   if (cash.st === 'bad') {
     const w = [], sg = v => (v > 0 ? '+' : '−') + fmt(Math.abs(v)) + '$';
     rows.forEach(r => { if (r !== cash && r.st === 'bad') w.push(r.label + ' (' + sg(r.k === 'sales' ? r.d : -r.d) + ')'); });
-    if (pos.sales) { if (inv.ex) w.push('расходы продавцов из раздела «Расходы» (−' + fmt(inv.ex) + '$)'); if (inv.credit) w.push('кредит (+' + fmt(inv.credit) + '$)'); }
+    if (pos.sales) { const o = pos.outs == null ? 0 : pos.outs - (inv.p - chanSum); if (Math.abs(o) >= 1) w.push('другие записи прихода (' + sg(o) + ')'); if (inv.credit) w.push('кредит (+' + fmt(inv.credit) + '$)'); }
     if (w.length) cash.why = ['Из чего разница: ' + w.join(', ')];
   }
   return { rows: rows, bad: rows.filter(r => r.st === 'bad').length, n: rows.filter(r => r.st !== 'none').length };
@@ -4170,9 +4169,11 @@ function posvText(pv, res) {
 function openPosv() {
   closeMenu();
   const l = posvChecks(), c = l[l.length - 1];
-  if (!_pv || Date.now() - _pv.t > 40 * 60000) _pv = c && c.pv && Date.now() - c.t < 40 * 60000 ? JSON.parse(JSON.stringify(c.pv)) : null;
+  // прошлые данные POS оставляем, только если там была разница (её как раз исправляют); иначе — чистое окно для новой вставки
+  const fresh = c && c.pv && c.bad && Date.now() - c.t < 40 * 60000;
+  _pv = fresh ? JSON.parse(JSON.stringify(c.pv)) : null;
   if (!_pv) posvReset('cur');
-  if (_pv.src) posvStore();   // в накладной могли что-то исправить после вставки
+  else if (posvText(_pv, posvCompare(_pv)) !== c.text) { if (c.sent) _pv.id = null; posvStore(); }   // отправленную сверку не переписываем
   const sel = document.getElementById('posvTarget');
   sel.innerHTML = '<option value="cur">Текущая смена</option>' + history.map((d, i) => ({ d: d, i: i })).slice(-7).reverse().map(({ d, i }) => '<option value="' + i + '">' + esc('Закрытая: ' + (d.label || '')) + '</option>').join('');
   sel.value = String(_pv.target);
