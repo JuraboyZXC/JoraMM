@@ -2115,6 +2115,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-chart" onclick="openStats('shift')">Статистика</button>
           <button class="menu-item rdi rdi-refresh" onclick="openPosv()">Сверка с POS</button>
           <button class="menu-item rdi rdi-alert" onclick="openCheck('shift')">Проверка записей</button>
+          <button class="menu-item rdi rdi-store" onclick="openCity()">3D-город</button>
           <button class="menu-item rdi rdi-calc" onclick="openCalc()">Кредитный калькулятор</button>
           <button class="menu-item rdi rdi-inbox" onclick="openRestore()">Восстановить отчёты</button>
           <button class="menu-item rdi rdi-file" onclick="openPosImport()">Модели из PDF (POS)</button>
@@ -2123,7 +2124,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 29.12.2026, 19:10 · сверка без расходов и выкупов</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 31.12.2026, 14:30 · 3D-город</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -3629,6 +3630,7 @@ async function tgTestDm(btn) {
 const DM_CHANNELS = ['ishonch', 'imkon', 'MK Virtu'];
 const VENDOR = 'https://juraboyzxc.github.io/JoraMM/vendor/';
 const VENDOR_SRI = {
+  'city-1.js': 'sha384-R4GOWNh60hT3f/H0pyLTjZarVTmO+WCWjtn4qpnSgO9hI7g0Y0HhX4sLh9oLWi3t',
   'html2canvas.min.js': 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H',
   'jspdf.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3',
   'pdf.min.js': 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e',
@@ -3639,7 +3641,7 @@ function loadVendor(name) {
     if (document.querySelector('script[data-vendor="' + name + '"]')) return res();
     const sc = document.createElement('script');
     sc.src = VENDOR + name; sc.integrity = VENDOR_SRI[name]; sc.crossOrigin = 'anonymous'; sc.dataset.vendor = name;
-    sc.onload = () => res(); sc.onerror = () => rej(new Error('не загрузилась библиотека PDF (нет интернета?)'));
+    sc.onload = () => res(); sc.onerror = () => { sc.remove(); rej(new Error('не загрузилась библиотека (нет интернета?)')); };
     document.head.appendChild(sc);
   });
 }
@@ -7108,6 +7110,25 @@ function posBarHtml(stores, pos) {
     ' <span style="color:var(--rd-muted, #77746b);">· ' + esc(modelCategory(x.model).name || '') + (extra.has(x.sn) ? '' : ' · уже в накладной') + '</span></div>').join('') + '</div>' : '';
   return '<div style="margin:0 0 16px;padding:12px 16px;border:1px solid var(--rd-border, #dcd8cd);border-radius:16px;background:var(--rd-surface, #fff);color:var(--rd-ink);cursor:pointer;font-size:15px;" onclick="_posBarOpen=!_posBarOpen;openHistoryDay(window._histIndex)">' +
     head + ' <span style="color:var(--rd-brand, #1f6feb);font-size:13px;">' + (_posBarOpen ? 'скрыть ▲' : 'показать ▼') + '</span>' + list + '</div>';
+}
+// ---------- 3D-город: только для красоты, читает цифры смены и ничего не меняет ----------
+const CITY_FILE = 'city-1.js';
+function cityData() {
+  const x = xReportData(), re = /laptop|macbook|ноут|\bhp\b|omen|victus|lenovo|asus|acer|\bmsi\b|thinkpad|ideapad|vivobook|\bloq\b|\btuf\b/i;
+  const d = { brand: MK.brand, sales: x.n, sum: x.r, r: x.r, p: x.p, total: x.total, cloud: !!(sync.client && sync.user && navigator.onLine !== false), recv: x.recv.n, repair: x.repair.n, laptops: 0, channels: x.channels,
+    sellers: x.sellers.map(t => ({ name: t.name, n: t.n })), stores: [] };
+  const pal = ['#19dfff', '#2a78ff', '#8b4dff', '#ff2bbd', '#2dff9a', '#ffc933']; d.sellers.forEach((t, i) => { t.color = pal[i % 6]; });
+  STORE_NAMES.forEach(n => {
+    if (!data[n]) return; const st = storeStats(n); let k = 0;
+    data[n].sheets.forEach(sh => sh.rashod.forEach(e => { if (!String(e.model || '').trim() || !e.price) return; k += e.qty || 1; if (re.test(e.model)) d.laptops += e.qty || 1; }));
+    d.stores.push({ name: n, r: st.sumR, p: st.sumP, n: k });
+  });
+  return d;
+}
+async function openCity() {
+  closeMenu(); showToast('🌆 Строю город…');
+  try { if (!window.MakonCity) await loadVendor(CITY_FILE); window.MakonCity.open(cityData, null, openStore); }
+  catch (e) { alert('Город не открылся: ' + (window.MakonCity ? e.message : 'нет интернета?')); }
 }
 function openCalc() { closeMenu(); document.getElementById('calcOverlay').classList.add('open'); setTimeout(() => { const i = document.getElementById('calcInput'); if (i) i.focus(); }, 50); }
 function closeCalc() { document.getElementById('calcOverlay').classList.remove('open'); }
