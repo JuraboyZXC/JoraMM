@@ -6,7 +6,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { makeMats, reseed, resetShared } from './core.js';
-import { skyline, ground } from './world.js';
+import { terrain, forest, windows, houses, street, daylight, nowTime, winter } from './world.js';
 import { buildings } from './buildings.js';
 import { life } from './life.js';
 import { hud } from './hud.js';
@@ -21,27 +21,25 @@ export function open(getData, onClose, onStore) {
   try { renderer = new THREE.WebGLRenderer({ antialias: !phone, powerPreference: 'high-performance' }); }
   catch (e) { root.remove(); throw new Error('этот браузер не показывает 3D'); }
   const cv = renderer.domElement; root.appendChild(cv);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.18;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   let ratio = Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75);
-  const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x160a2a, 0.0056);
-  const cam = new THREE.PerspectiveCamera(phone && innerHeight > innerWidth ? 62 : 43, 1, 0.5, 900); cam.position.set(78, 62, 48);
-  scene.add(new THREE.HemisphereLight(0x8fa6ff, 0x2a1440, 1.5));
-  const key = new THREE.DirectionalLight(0xc7b6ff, 1.5); key.position.set(-40, 70, 50); scene.add(key);
-  const rim = new THREE.DirectionalLight(0x2ec8ff, 0.9); rim.position.set(60, 30, -50); scene.add(rim);
-  const pts = [[0xff2bbd, -20, 9, 24], [0x19dfff, 20, 9, 24], [0x8b4dff, 0, 14, 0], [0xffc933, -34, 8, 0], [0x2dff9a, 34, 8, 0]].map(([c, x, y, z]) => { const l = new THREE.PointLight(c, 250, 42, 1.9); l.position.set(x, y, z); scene.add(l); return l; });
+  const scene = new THREE.Scene(); 
+  const cam = new THREE.PerspectiveCamera(phone && innerHeight > innerWidth ? 62 : 43, 1, 1, 1200); cam.position.set(-120, 95, 150);
   const mats = makeMats();
-  const ctl = new OrbitControls(cam, cv); ctl.enableDamping = true; ctl.dampingFactor = 0.06; ctl.maxPolarAngle = 1.49; ctl.minDistance = 9; ctl.maxDistance = 98; ctl.autoRotateSpeed = 0.35; ctl.autoRotate = true; ctl.target.set(0, 4, 0); ctl.zoomToCursor = false;
-  const w = { scene, mats, cam, ctl, root, phone, THREE, getData, tick: [], places: {}, hits: [], pts };
-  skyline(scene, mats, phone); ground(scene, mats); w.data = getData(); buildings(w); life(w);
+  const ctl = new OrbitControls(cam, cv); ctl.enableDamping = true; ctl.dampingFactor = 0.06; ctl.maxPolarAngle = 1.45; ctl.minDistance = 9; ctl.maxDistance = 230; ctl.autoRotateSpeed = 0.35; ctl.autoRotate = true; ctl.target.set(0, 4, 0); ctl.zoomToCursor = false;
+  const w = { scene, mats, cam, ctl, root, phone, renderer, THREE, getData, tick: [], places: {}, hits: [], winter: window.__cityWinter != null ? window.__cityWinter : winter() };
+  w.season = () => { const k = w.time; window.__cityWinter = !w.winter; open(getData, onClose, onStore).w.setTime(k); const b = document.querySelector('#makonCity .cd [data-k="' + k + '"]'); document.querySelectorAll('#makonCity .cd button').forEach(q => q.classList.toggle('on', q === b)); };
+  w.data = getData(); windows(w); terrain(w); buildings(w); houses(w); street(w); w.winBuild(); forest(w); life(w);
   // облёт к месту
   let fly = null;
   w.flyTo = (pos, target, sec = 1.8) => { fly = { a: cam.position.clone(), b: pos, c: ctl.target.clone(), d: target, t: 0, sec }; ctl.autoRotate = false; };
-  w.home = () => { const k = phone && innerHeight > innerWidth ? 1.12 : 1; w.flyTo(new THREE.Vector3(46 * k, 38 * k, 66 * k), new THREE.Vector3(0, 3, 2), 2.6); fly.auto = true; };
-  const ui = hud(w, () => { close(); if (onClose) onClose(); }, onStore && (n => { close(); if (onClose) onClose(); onStore(n); }));
+  w.home = () => { const k = innerHeight > innerWidth ? 1.25 : 1; w.flyTo(new THREE.Vector3(-34 * k, 58 * k, 112 * k), new THREE.Vector3(16, 0, -6), 2.8); fly.auto = true; };
   cv.addEventListener('pointerdown', () => { fly = null; ctl.autoRotate = false; });
   const comp = new EffectComposer(renderer); comp.addPass(new RenderPass(scene, cam));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0.82); comp.addPass(bloom); comp.addPass(new OutputPass());
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.5, 0.9); comp.addPass(bloom); w.bloom = bloom; comp.addPass(new OutputPass());
   const size = () => { const W = innerWidth, H = innerHeight; cam.aspect = W / H; cam.updateProjectionMatrix(); renderer.setPixelRatio(ratio); renderer.setSize(W, H); comp.setPixelRatio(ratio); comp.setSize(W, H); };
+  daylight(w); w.setTime(nowTime());
+  const ui = hud(w, () => { close(); if (onClose) onClose(); }, onStore && (n => { close(); if (onClose) onClose(); onStore(n); }));
   size(); addEventListener('resize', size);
   // нажатие на здание
   let down = null; const ray = new THREE.Raycaster();
@@ -55,7 +53,7 @@ export function open(getData, onClose, onStore) {
   const step = dt => {
     t += dt; w.tick.forEach(f => f(t, dt));
     if (fly) { fly.t = Math.min(1, fly.t + dt / fly.sec); const k = fly.t < 0.5 ? 4 * fly.t ** 3 : 1 - (-2 * fly.t + 2) ** 3 / 2; cam.position.lerpVectors(fly.a, fly.b, k); ctl.target.lerpVectors(fly.c, fly.d, k); if (fly.t >= 1) { if (fly.auto) ctl.autoRotate = true; fly = null; } }
-    ctl.update(dt); if (Math.max(Math.abs(cam.position.x), Math.abs(cam.position.z)) > 58) cam.position.y = Math.max(cam.position.y, 13);
+    ctl.update(dt); { const T = ctl.target; T.x = Math.max(-130, Math.min(190, T.x)); T.z = Math.max(-130, Math.min(150, T.z)); cam.position.y = Math.max(cam.position.y, w.plan.ground(cam.position.x, cam.position.z) + 3.5); }
     comp.render(dt);
   };
   const loop = now => {
@@ -63,7 +61,7 @@ export function open(getData, onClose, onStore) {
     dt5 += dt; if (dt5 > 2) { dt5 = 0; try { w.data = getData(); w.refresh && w.refresh(); ui.refresh(); } catch (e) {} }
     step(dt);
     // слабое устройство — снижаем чёткость, потом свечение
-    if (real < 0.5) { fr++; ft += real; } if (ft > 2.5) { const fps = fr / ft; fr = ft = 0; if (fps < 32 && low < 4 && !window.__cityTest) { low++; if (low < 4) { ratio = Math.max(0.75, ratio * 0.78); size(); } else bloom.enabled = false; } }
+    if (real < 0.5) { fr++; ft += real; } if (ft > 2.5) { const fps = fr / ft; fr = ft = 0; if (fps < 32 && low < 4 && !window.__cityTest) { low++; if (low < 4) { ratio = Math.max(0.75, ratio * 0.78); size(); } else { bloom.enabled = false; w.lowEnd = true; } } }
   };
   const keyH = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); if (onClose) onClose(); } }; addEventListener('keydown', keyH, true);
   const oldOv = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden';

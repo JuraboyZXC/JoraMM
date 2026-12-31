@@ -2124,7 +2124,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 31.12.2026, 14:30 · 3D-город</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 31.12.2026, 15:10 · новый 3D-город</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -3630,7 +3630,7 @@ async function tgTestDm(btn) {
 const DM_CHANNELS = ['ishonch', 'imkon', 'MK Virtu'];
 const VENDOR = 'https://juraboyzxc.github.io/JoraMM/vendor/';
 const VENDOR_SRI = {
-  'city-1.js': 'sha384-R4GOWNh60hT3f/H0pyLTjZarVTmO+WCWjtn4qpnSgO9hI7g0Y0HhX4sLh9oLWi3t',
+  'city-2.js': 'sha384-UUNyByZg8RJ3pdFYGS+N+yxU+H+NqNdpTCxHogRIWUWoikE6yHqoyB6aOWEOchhE',
   'html2canvas.min.js': 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H',
   'jspdf.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3',
   'pdf.min.js': 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e',
@@ -7112,7 +7112,7 @@ function posBarHtml(stores, pos) {
     head + ' <span style="color:var(--rd-brand, #1f6feb);font-size:13px;">' + (_posBarOpen ? 'скрыть ▲' : 'показать ▼') + '</span>' + list + '</div>';
 }
 // ---------- 3D-город: только для красоты, читает цифры смены и ничего не меняет ----------
-const CITY_FILE = 'city-1.js';
+const CITY_FILE = 'city-2.js';
 function cityData() {
   const x = xReportData(), re = /laptop|macbook|ноут|\bhp\b|omen|victus|lenovo|asus|acer|\bmsi\b|thinkpad|ideapad|vivobook|\bloq\b|\btuf\b/i;
   const d = { brand: MK.brand, sales: x.n, sum: x.r, r: x.r, p: x.p, total: x.total, cloud: !!(sync.client && sync.user && navigator.onLine !== false), recv: x.recv.n, repair: x.repair.n, laptops: 0, channels: x.channels,

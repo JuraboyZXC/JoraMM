@@ -10,7 +10,7 @@ export const reseed = () => { seed = 7; };
 
 export function makeMats() {
   return {
-    solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 }),
+    solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.04 }),
     neon: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: true }),
     glass: new THREE.MeshBasicMaterial({ color: 0x4fa8ff, transparent: true, opacity: 0.055, depthWrite: false, side: THREE.DoubleSide }),
   };
@@ -18,13 +18,20 @@ export function makeMats() {
 const GEO = {};
 const geo = (k, f) => (GEO[k] || (GEO[k] = f())).clone();
 
+// естественные цвета: тёмно-синие заготовки перекрашиваются в материалы здания (стена, пол, отделка)
+function natural(c, p) {
+  const r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255; if (!(b > r + 8 && b > g + 6)) return c; const l = (Math.max(r, g, b) + Math.min(r, g, b)) / 510;
+  if (!p.wall) return c;   // свои цвета
+  return l < 0.135 ? p.dark : l < 0.222 ? p.wall : l < 0.3 ? p.wall2 : l < 0.46 ? p.trim : 0xc3c9d0;
+}
 export class Batch {
-  constructor(mats) { this.m = mats; this.s = []; this.n = []; this.g = []; this.M = new THREE.Matrix4(); }
+  constructor(mats, pal) { this.p = pal; this.m = mats; this.s = []; this.n = []; this.g = []; this.M = new THREE.Matrix4(); }
   at(x, y, z, ry, fn) {
     const o = this.M.clone();
     this.M.multiply(new THREE.Matrix4().makeRotationY(ry || 0).setPosition(x, y, z)); fn(this); this.M = o; return this;
   }
   add(list, g, color, k, x, y, z, rx = 0, ry = 0, rz = 0) {
+    if (this.p && list === this.s) color = natural(color, this.p);
     if (g.index) g = g.toNonIndexed();
     g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z)).applyMatrix4(this.M);
     const c = new THREE.Color(color).multiplyScalar(k), n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -41,6 +48,7 @@ export class Batch {
   glass(w, h, d, x, y, z, ry) { return this.add(this.g, new THREE.BoxGeometry(w, h, d), 0xffffff, 1, x, y, z, 0, ry); }
   // неоновый контур по верхним рёбрам коробки
   edge(w, d, y, c, k = 1.7, t = 0.12, x = 0, z = 0) {
+    if (this.p) { const h = 0.42, q = 0.24, o = this.p.cap || 0xf2efe8; this.box(w + q, h, q, o, x, y + 0.1, z + d / 2); this.box(w + q, h, q, o, x, y + 0.1, z - d / 2); this.box(q, h, d + q, o, x + w / 2, y + 0.1, z); this.box(q, h, d + q, o, x - w / 2, y + 0.1, z); return this; }
     this.nbox(w + t, t, t, c, x, y, z + d / 2, k); this.nbox(w + t, t, t, c, x, y, z - d / 2, k);
     this.nbox(t, t, d + t, c, x + w / 2, y, z, k); this.nbox(t, t, d + t, c, x - w / 2, y, z, k); return this;
   }
@@ -49,7 +57,7 @@ export class Batch {
     [['s', 'solid'], ['n', 'neon'], ['g', 'glass']].forEach(([k, m]) => {
       if (!this[k].length) return;
       const mesh = new THREE.Mesh(mergeGeometries(this[k], false), this.m[m]);
-      this[k].forEach(g => g.dispose()); mesh.matrixAutoUpdate = true; parent.add(mesh); out[m] = mesh;
+      this[k].forEach(g => g.dispose()); if (this.p && m === 'solid') { mesh.castShadow = mesh.receiveShadow = true; } parent.add(mesh); out[m] = mesh;
       if (m === 'glass') mesh.renderOrder = 5;
     });
     return out;
@@ -66,13 +74,13 @@ export function sign(text, color, w, h, opt = {}) {
   const set = (t, sub) => {
     const key = t + '|' + (sub || ''); if (key === last) return; last = key;
     const W = cv.width, H = cv.height, col = hex(color); g.clearRect(0, 0, W, H);
-    if (!opt.bare) { g.fillStyle = 'rgba(6,8,22,.93)'; rr(g, 4, 4, W - 8, H - 8, H * 0.14); g.fill(); g.lineWidth = Math.max(4, H * 0.045); g.strokeStyle = col; g.stroke(); }
+    if (!opt.bare) { g.fillStyle = opt.dark ? '#1b2230' : '#' + new THREE.Color(color).multiplyScalar(0.52).getHexString(); rr(g, 4, 4, W - 8, H - 8, H * 0.12); g.fill(); g.lineWidth = Math.max(4, H * 0.035); g.strokeStyle = 'rgba(255,255,255,.9)'; g.stroke(); }
     const line = (s, y, fs, fill) => {
       g.font = '800 ' + fs + 'px Inter, -apple-system, "Segoe UI", Arial, sans-serif'; const tw = g.measureText(s).width, mx = W * 0.88;
       if (tw > mx) { fs = fs * mx / tw; g.font = '800 ' + fs + 'px Inter, -apple-system, "Segoe UI", Arial, sans-serif'; }
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = col; g.shadowBlur = fs * 0.35; g.fillStyle = fill; g.fillText(s, W / 2, y); g.shadowBlur = 0;
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = fill; g.fillText(s, W / 2, y);
     };
-    if (sub) { line(t, H * 0.36, H * 0.4, '#fff'); line(sub, H * 0.74, H * 0.27, col); } else line(t, H * 0.53, H * 0.56, '#fff');
+    if (sub) { line(t, H * 0.36, H * 0.4, '#fff'); line(sub, H * 0.74, H * 0.27, 'rgba(255,255,255,.88)'); } else line(t, H * 0.53, H * 0.56, '#fff');
     tex.needsUpdate = true;
   };
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, color: new THREE.Color(0.98, 0.98, 0.98) });
@@ -89,7 +97,7 @@ export function glow(color, size, x, z, op = 0.5, y = 0.06) {   // светов�
   }
   const sx = Array.isArray(size) ? size[0] : size, sz = Array.isArray(size) ? size[1] : size;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }));
-  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; return m;
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; m.userData.night = op; m.visible = false; return m;
 }
 export function resetShared() { if (glowTex) glowTex.dispose(); glowTex = null; }
 
