@@ -1,5 +1,7 @@
 // Общие помощники: палитра, сборка геометрии в 2 меша (тело + неон), вывески, роботы
 import * as THREE from 'three';
+import { Pool, robot } from './robots.js';
+export { robot };
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const C = { cyan: 0x19dfff, mag: 0xff2bbd, vio: 0x8b4dff, yel: 0xffc933, grn: 0x2dff9a, org: 0xff7a22, blue: 0x2a78ff, red: 0xff3355, white: 0xdfeaff };
@@ -8,8 +10,11 @@ export const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const r =
 export const pick = a => a[Math.floor(rnd(a.length))];
 export const reseed = () => { seed = 7; };
 
-export function makeMats() {
+export function makeMats(env, phone) {
+  const std = o => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, envMap: env }, o));
   return {
+    pool: new Pool(), gloss: std({ roughness: 0.34, metalness: 0.12 }), cloth: std({ roughness: 0.85, metalness: 0, envMapIntensity: 0.4 }), accent: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    paint: phone ? std({ roughness: 0.25, metalness: 0.3 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, envMap: env, roughness: 0.38, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 }),
     solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.04 }),
     neon: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: true }),
     glass: new THREE.MeshBasicMaterial({ color: 0x4fa8ff, transparent: true, opacity: 0.055, depthWrite: false, side: THREE.DoubleSide }),
@@ -100,31 +105,6 @@ export function glow(color, size, x, z, op = 0.5, y = 0.06) {   // светов�
   m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; m.userData.night = op; m.visible = false; return m;
 }
 export function resetShared() { if (glowTex) glowTex.dispose(); glowTex = null; }
-
-// ---------- робот ----------
-export function robot(mats, color, kind = 0) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const shell = kind === 1 ? 0xf0f3fa : kind === 2 ? 0x3a4058 : 0xb9c3d8, dark = 0x23283c;
-  let b = new Batch(mats);
-  b.box(0.62, 0.62, 0.42, shell, 0, 1.12, 0); b.box(0.5, 0.16, 0.36, dark, 0, 0.74, 0); b.box(0.28, 0.42, 0.18, dark, 0, 1.12, -0.28);
-  b.cyl(0.09, 0.09, 0.12, dark, 0, 1.47, 0, 8); b.box(0.56, 0.44, 0.46, shell, 0, 1.74, 0);
-  b.box(0.46, 0.24, 0.05, 0x05070f, 0, 1.75, 0.23);
-  b.nbox(0.09, 0.09, 0.03, color, -0.11, 1.76, 0.26, 2.4); b.nbox(0.09, 0.09, 0.03, color, 0.11, 1.76, 0.26, 2.4);
-  b.nbox(0.2, 0.05, 0.03, color, 0, 1.18, 0.22, 2); b.cyl(0.02, 0.02, 0.24, dark, 0.18, 2.06, 0, 6); b.nsph(0.055, color, 0.18, 2.2, 0, 2.4);
-  b.nbox(0.03, 0.2, 0.3, color, 0.3, 1.74, 0, 1.4); b.nbox(0.03, 0.2, 0.3, color, -0.3, 1.74, 0, 1.4);
-  b.build(body);
-  const limb = (x, y, len, w) => { const p = new THREE.Group(); p.position.set(x, y, 0); const q = new Batch(mats); q.box(w, len, w, shell, 0, -len / 2, 0); q.box(w * 1.25, 0.14, w * 1.7, dark, 0, -len, w * 0.2); q.build(p); body.add(p); return p; };
-  const la = limb(-0.42, 1.36, 0.56, 0.15), ra = limb(0.42, 1.36, 0.56, 0.15), ll = limb(-0.17, 0.7, 0.6, 0.18), rl = limb(0.17, 0.7, 0.6, 0.18);
-  const u = { body, la, ra, ll, rl, ph: rnd(6.28), box: null };
-  g.userData = u; g.scale.setScalar(1.15);
-  u.walk = (t, k = 1) => { const s = Math.sin(t * 9 + u.ph) * 0.6 * k; ll.rotation.x = s; rl.rotation.x = -s; body.position.y = Math.abs(Math.cos(t * 9 + u.ph)) * 0.06 * k; if (u.box && u.box.visible) { la.rotation.x = ra.rotation.x = -1.35; } else { la.rotation.x = -s; ra.rotation.x = s; } };
-  u.type = t => { la.rotation.x = -1.2 + Math.sin(t * 14 + u.ph) * 0.12; ra.rotation.x = -1.2 + Math.cos(t * 12 + u.ph) * 0.12; body.rotation.z = Math.sin(t * 1.3 + u.ph) * 0.025; };
-  u.sit = () => { ll.rotation.x = rl.rotation.x = -1.5; body.position.y = -0.18; };
-  u.wave = t => { ra.rotation.x = 0; ra.rotation.z = 2.5 + Math.sin(t * 6 + u.ph) * 0.35; la.rotation.x = 0; ll.rotation.x = rl.rotation.x = 0; };
-  u.idle = t => { ra.rotation.z = 0; ll.rotation.x = rl.rotation.x = 0; const s = Math.sin(t * 2 + u.ph) * 0.08; la.rotation.x = ra.rotation.x = u.box && u.box.visible ? -1.35 : s; body.position.y = Math.sin(t * 2 + u.ph) * 0.02; };
-  u.carry = c => { const q = new Batch(mats), h = new THREE.Group(); q.box(0.56, 0.4, 0.44, 0x151a2e, 0, 0, 0); q.nbox(0.6, 0.06, 0.48, c, 0, 0.06, 0, 2); q.nbox(0.06, 0.42, 0.46, c, 0, 0, 0, 2); q.build(h); h.position.set(0, 1.28, 0.62); body.add(h); u.box = h; return h; };
-  return g;
-}
 
 // путь по скруглённому прямоугольнику
 export function loopAt(hx, hz, r, d, out) {

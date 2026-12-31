@@ -21,7 +21,7 @@ export function terrain(w) {
   P.roads.forEach(r => { if (r.walk) scene.add(ribbon(r, r.walk, 0.07, W ? 0xc9ccd0 : 0xc4bcae)); }); P.roads.forEach(r => scene.add(ribbon(r, r.half, 0.14, 0x4b5057)));
   const b = new Batch(mats, {}), o = {};
   P.roads.forEach(r => { for (let s = 3; s < Math.min(r.p.length - 3, r === P.R4 || r === P.R5 ? 190 : 9999); s += 6) { r.at(s, 0, o); if (P.roads.some(q => q !== r && q.near(o.x, o.z).d < 7)) continue; b.box(0.16, 0.02, 2.4, 0xf4f1e6, o.x, o.y + 0.16, o.z, 0, o.a, 0); } });
-  w.zebra = (r, s) => { r.at(s, 0, o); for (let k = -3; k <= 3; k++) b.box(0.5, 0.02, 2.6, 0xf7f5ee, o.x + o.rx * k, o.y + 0.17, o.z + o.rz * k, 0, o.a, 0); };
+  w.zebras = []; w.zebra = (r, s) => { w.zebras.push({ r, s, wait: 0, busy: 0 }); r.at(s, 0, o); for (let k = -3; k <= 3; k++) b.box(0.5, 0.02, 2.6, 0xf7f5ee, o.x + o.rx * k, o.y + 0.17, o.z + o.rz * k, 0, o.a, 0); };
   [[-28, 33], [26, 36], [-60, 23], [-10, -46]].forEach(([x, z]) => w.zebra(P.R1, P.R1.near(x, z).s)); [[-40, -4], [4, -6], [40, -7]].forEach(([x, z]) => w.zebra(P.R2, P.R2.near(x, z).s));
   // мост
   const R3 = P.R3, br = []; for (let i = P.cross - 15; i <= P.cross + 15; i++) br.push(i);
@@ -109,7 +109,7 @@ export function daylight(w) {
   w.setTime = k => {
     const e = T[k]; w.time = k; w.night = e.n; U.top.value.set(e.top); U.hor.value.set(e.hor); U.sd.value.set(...e.sun).normalize(); U.sc.value.set(e.sc); U.n.value = e.n; hemi.color.set(e.hs); hemi.groundColor.set(e.hg); hemi.intensity = e.hi; sun.color.set(e.sc); sun.intensity = e.si; sun.position.set(...e.sun).normalize().multiplyScalar(240).add(new THREE.Vector3(25, 0, 0)); sun.target.position.set(25, 0, 0); scene.fog.color.set(e.fog); scene.fog.density = e.fd;
     w.renderer.toneMappingExposure = e.ex; w.bloom.strength = e.bl; w.bloom.enabled = e.bl > 0.1 && !w.lowEnd; w.water.color.set(e.wa); cm.color.set(k === 'day' ? 0xffffff : k === 'dusk' ? 0xffc9b0 : 0x2b3655); cm.emissive.set(k === 'day' ? 0x445566 : k === 'dusk' ? 0x55302a : 0x060a14);
-    w.winMats.forEach((m, i) => { m.emissiveIntensity = i ? e.n * 1.15 : 0; m.color.set(e.n > 0.9 ? 0x22303f : 0x5f7f98); }); w.lampMat.color.set(e.n ? 0xffd9a0 : 0xe8e6df).multiplyScalar(1 + e.n * 1.3); w.mats.neon.color.setScalar(0.62 + e.n * 0.38);
+    w.winMats.forEach((m, i) => { m.emissiveIntensity = i ? e.n * 1.15 : 0; m.color.set(e.n > 0.9 ? 0x22303f : 0x5f7f98); }); w.lampMat.color.set(e.n ? 0xffd9a0 : 0xe8e6df).multiplyScalar(1 + e.n * 1.3); w.mats.neon.color.setScalar(0.62 + e.n * 0.38); [w.mats.gloss, w.mats.paint].forEach(m => { m.envMapIntensity = [0.42, 0.4, 0.28][k === 'day' ? 0 : k === 'dusk' ? 1 : 2]; }); w.mats.blob.opacity = w.dyn && k !== 'night' ? 0.35 : 0.8;
     scene.traverse(o => { if (o.userData.night) { o.visible = e.n > 0; o.material.opacity = o.userData.night * e.n; } if (o.isPointLight) { if (o.userData.i == null) o.userData.i = o.intensity; o.intensity = o.userData.i * (0.12 + e.n * 0.9); } }); w.renderer.shadowMap.needsUpdate = true;
   };
 }

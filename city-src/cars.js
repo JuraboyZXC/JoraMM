@@ -1,0 +1,56 @@
+// Машины: кузова из профиля с арками, стёкла, фары, крутящиеся колёса, стоп-сигналы и поворотники
+import * as THREE from 'three';
+import { bake, RB } from './robots.js';
+
+const W = 0xffffff, GL = 0x141c26, BK = 0x1c2127, CH = 0xb9c2ca;
+// профиль вытягивается по ширине; taper сужает верх
+function slab(pts, w, bevel, arches, taper, y0 = 0) {
+  const s = new THREE.Shape(); s.moveTo(...pts[0]); pts.slice(1).forEach(p => s.lineTo(...p)); if (arches) arches.forEach(([z, r, y]) => { s.lineTo(z - r, pts[0][1]); s.lineTo(z - r, y); s.absarc(z, y, r, Math.PI, 0, true); s.lineTo(z + r, pts[0][1]); }); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 9 }); g.translate(0, 0, -(w - bevel * 2) / 2); g.rotateY(-Math.PI / 2);
+  if (taper) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - Math.max(0, p.getY(i) - y0) * taper)); g.computeVertexNormals(); } return g;
+}
+const T = {
+  sedan: { len: 4.5, w: 1.86, wb: 2.6, r: 0.36, low: [[2.2, 0.25], [2.24, 0.62], [2.08, 0.8], [0.95, 0.98], [-1.3, 1.02], [-2.1, 0.98], [-2.22, 0.7], [-2.18, 0.25]], cab: [[1.02, 0.94], [0.28, 1.42], [-0.92, 1.44], [-1.72, 0.98]], roof: [-0.32, 1.43, 1.12] },
+  hatch: { len: 3.9, w: 1.8, wb: 2.35, r: 0.35, low: [[1.92, 0.25], [1.95, 0.66], [1.76, 0.84], [0.85, 1.0], [-1.6, 1.04], [-1.9, 0.9], [-1.92, 0.25]], cab: [[0.95, 0.96], [0.3, 1.5], [-1.2, 1.5], [-1.78, 1.0]], roof: [-0.46, 1.49, 1.42] },
+  suv: { len: 4.6, w: 1.98, wb: 2.75, r: 0.43, low: [[2.25, 0.32], [2.28, 0.86], [2.1, 1.06], [1.0, 1.18], [-2.1, 1.22], [-2.28, 1.0], [-2.24, 0.32]], cab: [[1.08, 1.14], [0.48, 1.76], [-1.75, 1.78], [-2.12, 1.18]], roof: [-0.64, 1.77, 2.1] },
+};
+export function carParts(pool, M) {
+  const g = M.paint, t = M.gloss, n = M.accent, sh = { shadow: true };
+  Object.keys(T).forEach(k => {
+    const c = T[k], ax = [[-c.wb / 2, c.r + 0.09, 0.36 * c.r / 0.36], [c.wb / 2, c.r + 0.09, 0.36 * c.r / 0.36]], y0 = c.low[0][1], F = c.len / 2 - 0.05, h = c.low[2][1];
+    pool.def(k + ':b', bake(b => { b.add(b.s, slab(c.low, c.w, 0.07, ax.map(a => [a[0], a[1], c.r]), 0.07, 0.7), W, 1, 0, 0, 0); b.add(b.s, RB(c.w * 0.74, 0.09, c.roof[2], 0.04), W, 1, 0, c.roof[1], c.roof[0]);
+      const cab = c.cab; [-1, 1].forEach(q => { [[cab[0], cab[1]], [cab[3], cab[2]]].forEach(([a, e]) => { const dz = e[0] - a[0], dy = e[1] - a[1]; b.add(b.s, RB(0.07, Math.hypot(dz, dy), 0.09, 0.03, 2), W, 1, q * c.w * 0.395, (a[1] + e[1]) / 2 + 0.01, (a[0] + e[0]) / 2, Math.atan2(dz, dy), 0, q * 0.13); }); b.add(b.s, RB(0.05, cab[1][1] - cab[0][1], 0.1, 0.02, 2), W, 1, q * c.w * 0.402, (cab[1][1] + cab[0][1]) / 2, (cab[1][0] + cab[2][0]) / 2, 0, 0, q * 0.14); b.add(b.s, RB(0.2, 0.13, 0.12, 0.05), W, 1, q * (c.w / 2 + 0.06), cab[0][1] + 0.12, cab[0][0] - 0.28); }); }), g, sh);
+    pool.def(k + ':t', bake(b => { b.add(b.s, slab(c.cab, c.w * 0.82, 0.05, null, 0.17, c.cab[0][1]), GL, 1, 0, 0, 0); b.add(b.s, RB(c.w * 0.96, 0.17, 0.16, 0.06), BK, 1, 0, y0 + 0.08, F); b.add(b.s, RB(c.w * 0.96, 0.17, 0.16, 0.06), BK, 1, 0, y0 + 0.08, -F); b.add(b.s, RB(c.w * 0.44, 0.13, 0.05, 0.02), BK, 1, 0, h - 0.17, F + 0.05); b.add(b.s, new THREE.BoxGeometry(c.w * 0.86, 0.08, c.len * 0.86), BK, 1, 0, y0 - 0.02, 0); [-1, 1].forEach(q => { b.add(b.s, new THREE.BoxGeometry(0.02, 0.03, 0.18), CH, 1, q * (c.w / 2 - 0.005), h + 0.03, -0.1); b.add(b.s, new THREE.BoxGeometry(0.02, 0.03, 0.18), CH, 1, q * (c.w / 2 - 0.005), h + 0.03, -1.05); b.add(b.s, new THREE.BoxGeometry(0.018, 0.025, c.wb - 0.9), BK, 1, q * (c.w / 2 + 0.002), y0 + 0.16, 0); }); b.add(b.s, new THREE.BoxGeometry(0.5, 0.13, 0.02), 0xf4f6f8, 1, 0, y0 + 0.24, -F - 0.05); b.add(b.s, new THREE.CylinderGeometry(0.035, 0.035, 0.14, 8), CH, 1, -c.w * 0.3, y0, -F - 0.05, Math.PI / 2); }), t, sh);
+    pool.def(k + ':h', bake(b => [-1, 1].forEach(q => b.add(b.s, RB(0.4, 0.13, 0.12, 0.05), W, 1, q * c.w * 0.355, h - 0.13, F + 0.03, 0, q * 0.25, 0))), n);
+    pool.def(k + ':r', bake(b => [-1, 1].forEach(q => b.add(b.s, RB(0.38, 0.12, 0.06, 0.028), W, 1, q * c.w * 0.36, c.low[5][1] - 0.14, -F - 0.055))), n);
+  });
+  pool.def('taxi', bake(b => { b.add(b.s, RB(0.62, 0.2, 0.26, 0.06), 0xfff3c4, 1, 0, 1.58, -0.32); [-1, 1].forEach(q => { for (let i = 0; i < 9; i++) b.add(b.s, new THREE.BoxGeometry(0.012, 0.09, 0.13), i % 2 ? 0x15181c : 0xffffff, 1, q * 0.935, 0.72 + (i % 2) * 0.0, -1.1 + i * 0.26); }); }), t);
+  // фургон MAKON
+  pool.def('van:b', bake(b => { b.add(b.s, slab([[2.5, 0.3], [2.54, 1.0], [2.3, 1.2], [1.5, 2.16], [1.2, 2.3], [-2.5, 2.34], [-2.56, 0.3]], 2.06, 0.1, [[-1.6, 0.5, 0.42], [1.6, 0.5, 0.42]], 0.045, 1.2), W, 1, 0, 0, 0); [-1, 1].forEach(q => b.add(b.s, RB(0.22, 0.26, 0.12, 0.05), W, 1, q * 1.12, 1.4, 1.55)); }), g, sh);
+  pool.def('van:t', bake(b => { b.add(b.s, slab([[2.24, 1.27], [1.52, 2.12], [1.44, 2.1], [2.14, 1.26]], 1.78, 0.02, null, 0.05, 1.2), GL, 1, 0, 0.02, 0.04); [-1, 1].forEach(q => { b.add(b.s, slab([[1.98, 1.26], [1.4, 1.98], [0.72, 1.98], [0.72, 1.26]], 0.03, 0.01), GL, 1, q * 1.015, 0, 0, 0, 0, q * 0.03); b.add(b.s, new THREE.BoxGeometry(0.02, 0.34, 4.6), 0x1f66d8, 1, q * 1.032, 0.86, -0.1); b.add(b.s, new THREE.BoxGeometry(0.015, 1.7, 0.02), 0xa9b2ba, 1, q * 1.03, 1.3, 0.6); }); b.add(b.s, RB(2.06, 0.22, 0.2, 0.08), BK, 1, 0, 0.5, 2.5); b.add(b.s, RB(2.06, 0.22, 0.2, 0.08), BK, 1, 0, 0.5, -2.5); b.add(b.s, new THREE.BoxGeometry(0.02, 1.6, 0.02), 0x8a939b, 1, 0, 1.45, -2.57); [-1, 1].forEach(q => b.add(b.s, new THREE.BoxGeometry(0.62, 0.5, 0.02), GL, 1, q * 0.5, 1.75, -2.565)); b.add(b.s, new THREE.BoxGeometry(1.8, 0.1, 4.6), BK, 1, 0, 0.4, 0); b.add(b.s, RB(1, 0.16, 0.05, 0.02), BK, 1, 0, 0.94, 2.55); }), t, sh);
+  pool.def('van:h', bake(b => [-1, 1].forEach(q => b.add(b.s, RB(0.32, 0.24, 0.12, 0.06), W, 1, q * 0.78, 0.98, 2.47))), n);
+  pool.def('van:r', bake(b => [-1, 1].forEach(q => b.add(b.s, RB(0.14, 0.46, 0.06, 0.028), W, 1, q * 0.92, 1.12, -2.56))), n);
+  // автобус
+  pool.def('bus:b', bake(b => { b.add(b.s, slab([[4.6, 0.32], [4.68, 1.2], [4.5, 2.78], [4.3, 2.92], [-4.45, 2.92], [-4.62, 2.7], [-4.62, 0.32]], 2.34, 0.12, [[-2.6, 0.56, 0.47], [2.75, 0.56, 0.47]], 0.02, 1.2), W, 1, 0, 0, 0); b.add(b.s, RB(1.6, 0.26, 3, 0.1), 0xe9edf0, 1, 0, 3.0, -1.2); }), g, sh);
+  pool.def('bus:t', bake(b => { [-1, 1].forEach(q => { b.add(b.s, RB(0.05, 1.12, 8.3, 0.02, 2), GL, 1, q * 1.155, 1.98, -0.1); for (let i = 0; i < 6; i++) b.add(b.s, new THREE.BoxGeometry(0.06, 1.14, 0.09), 0xf4f6f8, 1, q * 1.165, 1.98, -3 + i * 1.35); b.add(b.s, new THREE.BoxGeometry(0.02, 0.12, 8.8), 0xf4f6f8, 1, q * 1.175, 1.12, 0); }); b.add(b.s, RB(2.06, 1.4, 0.06, 0.028), GL, 1, 0, 1.95, 4.58, -0.11); b.add(b.s, RB(1.9, 0.9, 0.05, 0.02), GL, 1, 0, 2.1, -4.61); [1.15, 3.75].forEach(z => { b.add(b.s, new THREE.BoxGeometry(0.06, 2.05, 1.05), 0x232b34, 1, -1.16, 1.5, z); b.add(b.s, new THREE.BoxGeometry(0.07, 2, 0.04), 0xb9c2ca, 1, -1.165, 1.5, z); }); b.add(b.s, RB(2.3, 0.24, 0.2, 0.08), BK, 1, 0, 0.5, 4.62); b.add(b.s, RB(2.3, 0.24, 0.2, 0.08), BK, 1, 0, 0.5, -4.6); b.add(b.s, new THREE.BoxGeometry(2, 0.1, 8.4), BK, 1, 0, 0.4, 0); }), t, sh);
+  pool.def('bus:h', bake(b => { [-1, 1].forEach(q => b.add(b.s, RB(0.4, 0.18, 0.08, 0.035), W, 1, q * 0.82, 0.88, 4.68)); b.add(b.s, new THREE.BoxGeometry(1.4, 0.2, 0.03), 0xffb52e, 1, 0, 2.72, 4.55); }), n);
+  pool.def('bus:r', bake(b => [-1, 1].forEach(q => b.add(b.s, RB(0.14, 0.4, 0.05, 0.02), W, 1, q * 1, 1.0, -4.65))), n);
+  // грузовик
+  pool.def('truck:b', bake(b => { b.add(b.s, slab([[3.3, 0.34], [3.36, 1.3], [3.05, 2.3], [2.85, 2.42], [1.75, 2.42], [1.72, 0.34]], 2.1, 0.1, [[2.45, 0.54, 0.46]], 0.03, 1.2), W, 1, 0, 0, 0); }), g, sh);
+  pool.def('truck:t', bake(b => { b.add(b.s, RB(2.24, 2.3, 4.7, 0.05, 2), 0xf1f3f5, 1, 0, 2.02, -0.85); [-1, 1].forEach(q => { b.add(b.s, new THREE.BoxGeometry(0.02, 0.5, 4.5), 0x2f8f5a, 1, q * 1.125, 1.4, -0.85); b.add(b.s, RB(0.04, 0.66, 0.85, 0.015, 2), GL, 1, q * 1.03, 1.82, 2.4); }); b.add(b.s, RB(1.84, 0.86, 0.05, 0.02), GL, 1, 0, 1.84, 3.21, -0.3); b.add(b.s, new THREE.BoxGeometry(1.4, 0.3, 6), BK, 1, 0, 0.66, 0); b.add(b.s, RB(2.1, 0.28, 0.2, 0.08), BK, 1, 0, 0.55, 3.32); b.add(b.s, new THREE.BoxGeometry(2, 0.14, 0.1), BK, 1, 0, 0.6, -3.2); }), t, sh);
+  pool.def('truck:h', bake(b => [-1, 1].forEach(q => b.add(b.s, RB(0.36, 0.18, 0.08, 0.035), W, 1, q * 0.76, 0.96, 3.37))), n);
+  pool.def('truck:r', bake(b => [-1, 1].forEach(q => b.add(b.s, RB(0.3, 0.14, 0.05, 0.02), W, 1, q * 0.85, 0.72, -3.23))), n);
+  // колесо и поворотник
+  pool.def('wheel', bake(b => { b.add(b.s, new THREE.TorusGeometry(0.76, 0.25, 7, 18), 0x15181c, 1, 0, 0, 0, 0, Math.PI / 2, 0); b.add(b.s, new THREE.CylinderGeometry(0.62, 0.62, 0.36, 20), 0x23282e, 1, 0, 0, 0, 0, 0, Math.PI / 2); for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; b.add(b.s, new THREE.BoxGeometry(0.4, 0.54, 0.15), CH, 1, 0, Math.cos(a) * 0.32, Math.sin(a) * 0.32, a, 0, 0); } b.add(b.s, new THREE.CylinderGeometry(0.15, 0.15, 0.46, 12), CH, 1, 0, 0, 0, 0, 0, Math.PI / 2); }), t, sh);
+  pool.def('turn', bake(b => b.add(b.s, RB(0.16, 0.11, 0.1, 0.04, 2), W, 1, 0, 0, 0)), n);
+}
+const X = { van: { len: 5.2, w: 2.06, wb: 3.2, r: 0.42, ty: 0.95, by: 1.42 }, bus: { len: 9.3, w: 2.34, wb: 5.35, r: 0.47, ty: 0.88, by: 1.3, zc: 0.075 }, truck: { len: 6.7, w: 2.12, wb: 4.5, r: 0.45, ty: 0.96, by: 0.72, zc: 0.2 } };
+export function makeCar(mats, type, color) {
+  const P = mats.pool, base = type === 'taxi' ? 'sedan' : type, c = T[base] || X[base], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  P.add(base + ':b', body, color); P.add(base + ':t', body); P.add(base + ':h', body, 0xfff4dc, 1.7); P.add(base + ':r', body, 0xc01c28, 0.75); const brake = P.node(base + ':r', body, 0, 0, -0.012, 0xff2a34, 2.6); brake.scale.set(1.06, 1.06, 1.06); brake.position.y = -0.05; brake.visible = false; if (type === 'taxi') P.add('taxi', body);
+  const fr = [], wh = [], zc = c.zc || 0; [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([q, f]) => { const h = new THREE.Object3D(); h.position.set(q * (c.w / 2 - 0.15), c.r, f * c.wb / 2 + zc); g.add(h); const w = P.node('wheel', h); w.scale.set(c.r * 1.1, c.r, c.r); wh.push(w); if (f > 0) fr.push(h); });
+  const bl = [1, -1].map(q => [1, -1].map(f => { const n = P.node('turn', body, q * (c.w / 2 - 0.04), c.ty || c.low[2][1] - 0.12, f * (c.len / 2 - 0.12), 0xff9a1a, 2.3); n.visible = false; return n; }));
+  const sb = P.node('blob', g, 0, 0.03, 0); sb.scale.set(c.w * 1.7, 1, c.len * 1.35); const beam = P.node('beam', g, 0, 0.09, c.len / 2 + 4.2); beam.scale.set(4.8, 1, 9);
+  let roll = 0; g.userData = { len: c.len, wb: c.wb, brake, set(v, dt, steer, turn, t, acc) { roll += v * dt / c.r; wh.forEach(w => { w.rotation.x = roll; }); fr.forEach(h => { h.rotation.y = steer; }); const on = (t * 1.6) % 1 < 0.55; bl[0].forEach(n => { n.visible = on && turn > 0; }); bl[1].forEach(n => { n.visible = on && turn < 0; }); body.rotation.x += (Math.max(-0.028, Math.min(0.022, -acc * 0.005)) - body.rotation.x) * Math.min(1, dt * 6); body.rotation.z += (Math.max(-0.03, Math.min(0.03, steer * v * 0.008)) - body.rotation.z) * Math.min(1, dt * 5); body.position.y = v > 0.3 ? Math.sin(t * 17 + c.len) * 0.006 : 0; } };
+  return g;
+}

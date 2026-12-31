@@ -28,6 +28,7 @@ export function buildings(w) {
   w.refresh = () => w.upd.forEach(f => f(w.data));
 }
 function sites(w) {
+  { const R = w.plan.R1, o = {}; w.stops = [R.near(-56, 25).s, R.near(38, -44).s, R.near(77, -2).s].map(s => { R.at(s, 8.2, o); w.occ.push({ x: o.x, z: o.z, r: 5.4 }); return s; }); }
   const P = w.plan, R = P.R1, o = {}, n = Math.max(1, Math.min(9, (w.data.stores || []).length)), V = P.SERVER, a = R.near(-55, 28).s, z = R.near(56, 30).s, gap = Math.min(13.2, (z - a) / (n + 1)), mid = (a + z) / 2, slots = [];
   for (let i = 0; i <= n; i++) { const s = mid + (i - n / 2) * gap; R.at(s, -13.4, o); slots.push({ s, x: o.x, z: o.z, ry: Math.atan2(o.rx, o.rz) }); }
   const h = Math.floor((n + 1) / 2), hub = slots.splice(h, 1)[0];
@@ -120,7 +121,7 @@ function office(w) {
   [[-6, 0], [6, 0], [-6, H], [6, H], [0, 2 * H]].forEach(([x, y]) => { const l = new THREE.PointLight(0xbfd0ff, 26, 13, 1.5); put(g, l, x, y + 3.6, 2); });
   // сотрудники-роботы
   const cols = [C.cyan, C.grn, C.mag, C.yel, C.blue, C.org];
-  seats.forEach(([x, y, z, c], i) => { const r = robot(mats, i === seats.length - 1 ? C.yel : cols[i % 6], i === seats.length - 1 ? 1 : i % 3); put(g, r, x, y - 0.02, z, 0); r.userData.sit(); w.tick.push(t => r.userData.type(t)); });
+  seats.forEach(([x, y, z, c], i) => { const r = robot(mats, i === seats.length - 1 ? C.yel : cols[i % 6], i === seats.length - 1 ? 1 : i % 3, i === seats.length - 1 ? 'boss' : 'office'); put(g, r, x, y - 0.1, z, 0); r.userData.sit(); w.tick.push(t => r.userData.type(t)); });
   // лифт-кабина
   const q = new Batch(mats), cab = new THREE.Group(); q.box(1.8, 2.6, 0.2, 0x0d1226, 0, 1.3, 1.05); q.nbox(1.5, 2.2, 0.06, C.cyan, 0, 1.3, 1.17, 0.9); q.build(cab); put(g, cab, W / 2 + 1.3, 0.3, -1); w.tick.push(t => { const k = (t * 0.12) % 2, v = k < 1 ? k : 2 - k; cab.position.y = 0.3 + (Math.floor(v * 3) + Math.min(1, ((v * 3) % 1) * 2.5) - 0) * H * 0.7; });
   g.add(glow(0xffd9a0, [30, 12], 0, 9, 0.42, 0.2));
@@ -152,7 +153,7 @@ function vault(w) {
   // лазеры внутри
   const L = [1.4, 3, 4.6].map((y, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: new THREE.Color(C.red).multiplyScalar(2.2) })); put(g, m, -2.4, y, 3 - i * 0.7); return m; }); w.tick.push(t => L.forEach((m, i) => { m.position.z = 2.8 + Math.sin(t * 0.9 + i * 2) * 1.6; m.position.y = 1.6 + i * 1.7 + Math.sin(t * 1.3 + i) * 0.4; }));
   put(g, sign('ХРАНИЛИЩЕ', C.yel, 12, 2.2), 0, H + 1.7, 4.4); const st = sign('КАССА', C.grn, 3.1, 1.7, { sub: ' ', both: false }); put(g, st, 6.2, 4.2, D / 2 + 0.38); w.upd.push(d => st.userData.set(NUM(d.total) + '$', 'в кассе'));
-  [[-7.6, 8], [3.4, 8.2]].forEach(([x, z], i) => { const r = robot(mats, C.red, 2); r.scale.setScalar(1.45); put(g, r, x, 0.1, z, 0); w.tick.push(t => { r.userData.idle(t + i); r.rotation.y = Math.sin(t * 0.5 + i * 2) * 0.7; }); });
+  [[-7.6, 8], [3.4, 8.2]].forEach(([x, z], i) => { const r = robot(mats, C.red, 2, 'guard'); r.scale.setScalar(1.45); r.userData.shade(1.6); put(g, r, x, 0.1, z, 0); w.tick.push(t => { r.userData.idle(t + i); r.rotation.y = Math.sin(t * 0.5 + i * 2) * 0.7; }); });
   g.add(glow(C.yel, [24, 14], 0, 10, 0.4, 0.2));
   place(w, g, 'vault', { name: 'Хранилище', icon: '🔐', color: C.yel, size: [19, 11, 12], cam: [-9, 8, 25], look: [-0.5, 5, 2] });
 }
@@ -181,10 +182,10 @@ function laptops(w) {
   w.tick.push(t => { const k = (Math.sin(t * 1.1) + 1) / 2; arm.rotation.y = -2.4 + k * 3; sh.rotation.x = 0.35 + Math.sin(t * 2.2) * 0.22; el.rotation.x = 1.7 + Math.cos(t * 2.2) * 0.25; });
   // погрузчик
   const fk = new THREE.Group(), f = new Batch(mats); f.box(1.3, 0.7, 1.9, 0xffb52e, 0, 0.7, 0); f.box(1.2, 0.1, 1.2, 0x333c60, 0, 2.3, -0.2); [[-0.5, 0.4], [0.5, 0.4], [-0.5, -0.8], [0.5, -0.8]].forEach(([x, z]) => f.box(0.08, 1.3, 0.08, 0x333c60, x, 1.7, z)); f.box(0.1, 2.4, 0.12, 0x4d5988, -0.4, 1.4, 1.05); f.box(0.1, 2.4, 0.12, 0x4d5988, 0.4, 1.4, 1.05); [[-0.6, 0.6], [0.6, 0.6], [-0.6, -0.6], [0.6, -0.6]].forEach(([x, z]) => f.cyl(0.34, 0.34, 0.24, 0x10131f, x, 0.34, z, 14, 0, 0, Math.PI / 2)); f.nbox(0.2, 0.12, 0.05, C.white, -0.4, 0.85, 0.96, 2.4); f.nbox(0.2, 0.12, 0.05, C.white, 0.4, 0.85, 0.96, 2.4); f.nsph(0.12, C.org, 0, 2.45, -0.2, 2.4); f.build(fk);
-  const ld = new THREE.Group(), f2 = new Batch(mats); f2.box(1.2, 0.08, 1.1, 0x5a4a35, 0, 0, 0); f2.box(1, 0.8, 0.9, 0xb08a5e, 0, 0.45, 0); f2.nbox(1.02, 0.08, 0.92, C.grn, 0, 0.5, 0, 1.2); f2.build(ld); fk.add(ld); const dr = robot(mats, C.org, 0); dr.scale.setScalar(0.8); dr.position.set(0, 0.75, -0.2); dr.userData.sit(); fk.add(dr); g.add(fk);
+  const ld = new THREE.Group(), f2 = new Batch(mats); f2.box(1.2, 0.08, 1.1, 0x5a4a35, 0, 0, 0); f2.box(1, 0.8, 0.9, 0xb08a5e, 0, 0.45, 0); f2.nbox(1.02, 0.08, 0.92, C.grn, 0, 0.5, 0, 1.2); f2.build(ld); fk.add(ld); const dr = robot(mats, C.org, 0, 'helm'); dr.scale.setScalar(0.8); dr.position.set(0, 0.7, -0.2); dr.userData.sit(); fk.add(dr); g.add(fk);
   w.tick.push(t => { const k = (t * 0.07) % 1, a = k < 0.5 ? k * 2 : 2 - k * 2, e = a * a * (3 - 2 * a); fk.position.set(-8 + e * 17, 0.28, 7.4); fk.rotation.y = k < 0.5 ? Math.PI / 2 : -Math.PI / 2; ld.position.set(0, 0.35 + Math.sin(e * Math.PI) * 0.5, 1.7); dr.userData.type(t); });
   put(g, sign('СКЛАД НОУТБУКОВ', C.grn, 14, 2.2), 0, H + 1.8, 4.4);
-  [[-3.6, 3.7], [1.2, 3.7]].forEach(([x, z], i) => { const r = robot(mats, i ? C.grn : C.cyan, i); put(g, r, x, 0.27, z, Math.PI); w.tick.push(t => r.userData.type(t * 0.6)); });
+  [[-3.6, 3.7], [1.2, 3.7]].forEach(([x, z], i) => { const r = robot(mats, i ? C.grn : C.cyan, i, 'helm'); put(g, r, x, 0.27, z, Math.PI); w.tick.push(t => r.userData.reach(t * 0.6)); });
   g.add(glow(0xcfe9ff, [26, 14], 0, 9, 0.36, 0.2));
   place(w, g, 'laptops', { name: 'Склад ноутбуков', icon: '💻', color: C.grn, size: [21, 10, 12], cam: [9, 9, 24], look: [0, 3.8, 1] });
 }
@@ -197,7 +198,7 @@ function service(w) {
   for (let i = -3; i <= 3; i++) { b.box(0.5, 0.06, 0.95, 0x12172e, i * 1.05, 1.28, 1.3); b.nbox(0.42, 0.02, 0.8, [C.cyan, C.mag, C.grn][(i + 3) % 3], i * 1.05, 1.32, 1.3, 0.75); }
   for (let r = 0; r < 3; r++) for (let c = 0; c < 9; c++) b.nbox(0.7, 0.5, 0.1, [0x274d8a, 0x7a3d8a, 0x2f7a66][(r + c) % 3], -4.8 + c * 1.2, 2.3 + r * 0.95, -D / 2 + 0.3, 0.65);
   b.nbox(4, 0.08, 0.3, 0xffe6c9, 0, H - 0.3, 1, 1.5); b.build(g); put(g, sign('СЕРВИС', C.org, 8, 1.9), 0, H + 1.5, 4);
-  [-2.4, 0.4, 2.8].forEach((x, i) => { const r = robot(mats, [C.org, C.cyan, C.yel][i], i); put(g, r, x, 0.25, -0.1); w.tick.push(t => r.userData.type(t * 0.7 + i)); });
+  [-2.4, 0.4, 2.8].forEach((x, i) => { const r = robot(mats, [C.org, C.cyan, C.yel][i], i, 'mech'); put(g, r, x, 0.25, -0.1); w.tick.push(t => r.userData.type(t * 0.7 + i)); });
   const n = 26, pos = new Float32Array(n * 3), v = Array.from({ length: n }, () => [0, 0, 0, 0]), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const sp = new THREE.Points(pg, new THREE.PointsMaterial({ color: new THREE.Color(3, 2, 0.8), size: 0.13, transparent: true })); sp.frustumCulled = false; g.add(sp);
   w.tick.push((t, dt) => { for (let i = 0; i < n; i++) { const q = v[i]; q[3] -= dt; if (q[3] <= 0) { if ((t % 2.6) < 1.5) { pos[i * 3] = -2.4; pos[i * 3 + 1] = 1.35; pos[i * 3 + 2] = 1.1; q[0] = (Math.random() - 0.5) * 4; q[1] = 1.5 + Math.random() * 3; q[2] = (Math.random() - 0.2) * 3; q[3] = 0.25 + Math.random() * 0.5; } else pos[i * 3 + 1] = -5; } else { q[1] -= 9 * dt; pos[i * 3] += q[0] * dt; pos[i * 3 + 1] += q[1] * dt; pos[i * 3 + 2] += q[2] * dt; } } pg.attributes.position.needsUpdate = true; });
   g.add(glow(0xffb070, 16, 0, 8, 0.4, 0.2));
@@ -235,7 +236,7 @@ function shops(w) {
     // большой телефон на крыше
     b.box(1.7, 3, 0.24, 0x0c1022, -3.2, H + 1.9, -1.6); b.nbox(1.5, 2.75, 0.03, c, -3.2, H + 1.9, -1.46, 0.6); b.nbox(1.5, 2.75, 0.03, c, -3.2, H + 1.9, -1.74, 0.6); b.box(0.5, 0.12, 0.05, 0x05070f, -3.2, H + 3.1, -1.44); b.build(g);
     const sg = sign(s.name, c, 7.2, 2, { sub: ' ' }); put(g, sg, 0.9, H + 1.5, 3); w.upd.push(d => { const q = (d.stores || []).find(x => x.name === s.name) || s; sg.userData.set(s.name, q.n ? q.n + ' шт · ' + NUM(q.r) + '$' : 'ждём продаж'); });
-    const sel = robot(mats, c, i % 3); put(g, sel, -0.8, 0.27, 0.4); const buy = robot(mats, pick(cols), (i + 1) % 3); put(g, buy, -1.6 + rnd(2), 0.27, 3.3, Math.PI); w.tick.push(t => { const k = (t + i * 2.3) % 9; if (k < 2) sel.userData.wave(t); else { sel.userData.ra.rotation.z = 0; sel.userData.type(t * 0.5); } buy.userData.idle(t); buy.rotation.y = Math.PI + Math.sin(t * 0.7 + i) * 0.35; });
+    const sel = robot(mats, c, i % 3, 'office'); put(g, sel, -0.8, 0.27, 0.4); const buy = robot(mats, pick(cols), (i + 1) % 3, 'walker'); buy.userData.shade(1.5); put(g, buy, -1.6 + rnd(2), 0.27, 3.3, Math.PI); w.tick.push(t => { const k = (t + i * 2.3) % 9; if (k < 2) sel.userData.wave(t); else { sel.userData.ra.rotation.z = 0; sel.userData.type(t * 0.5); } buy.userData.idle(t); buy.rotation.y = Math.PI + Math.sin(t * 0.7 + i) * 0.35; });
     g.add(glow(0xffd29a, [12, 8], 0, 5.6, 0.42, 0.2)); if (w.winter) { const q = new Batch(mats, {}); q.box(9.3, 0.2, 7.8, 0xf2f6fa, 0, 4.85, 0); q.build(g); }
     w.shops.push({ name: s.name, s: S.s, c, ry: S.ry });
     place(w, g, 'shop' + i, { name: s.name, shop: s.name, icon: '📱', color: c, size: [10, 7, 9], cam: [6, 6.5, 18], look: [0, 3.4, 0] });
@@ -261,7 +262,7 @@ function campus(g, w) {
   b.box(5, 3, 3.4, 0xc7cdd2, 17, 1.6, 6); b.box(5.3, 0.3, 3.7, 0x6b7680, 17, 3.2, 6); b.box(1.2, 2.1, 0.1, 0x55606a, 16, 1.1, 7.75);
   for (let i = -23; i <= 23; i += 2.3) { b.box(0.1, 1.7, 0.1, 0x7d858c, i, 0.85, -21); if (Math.abs(i) > 9) b.box(0.1, 1.7, 0.1, 0x7d858c, i, 0.85, 15); } [1.55, 0.8].forEach(y => { b.box(46, 0.07, 0.07, 0x9aa1a7, 0, y, -21); [-16.2, 16.2].forEach(x => b.box(13.6, 0.07, 0.07, 0x9aa1a7, x, y, 15)); [-23, 23].forEach(x => b.box(0.07, 0.07, 36, 0x9aa1a7, x, y, -3)); });
   b.box(3, 2.6, 3, 0xf1ede4, -11.5, 1.3, 12.6); b.box(3.6, 0.25, 3.6, 0x56616b, -11.5, 2.7, 12.6); b.box(2, 1, 0.08, 0x9fc4da, -11.5, 1.7, 14.12); b.build(g);
-  const r = robot(w.mats, C.blue, 1); put(g, r, -8.6, 0.1, 13, 0.3); w.tick.push(t => { r.userData.idle(t); if (t % 8 < 2) r.userData.wave(t); });
+  const r = robot(w.mats, C.blue, 1, 'guard'); put(g, r, -8.6, 0.1, 13, 0.3); w.tick.push(t => { r.userData.idle(t); if (t % 8 < 2) r.userData.wave(t); });
 }
 
 // пункт отправки: курьеры сдают продажи, фургоны забирают
@@ -271,7 +272,7 @@ function hub(w) {
   put(g, sign('ОТПРАВКА', C.blue, 8, 1.7, { sub: ' ' }), 0, 5.9, 4.6).userData.set('ОТПРАВКА', 'продажи → сервер');
   { const n = w.site.shops.length; [0, Math.floor(n / 2), n - 1].forEach(i => { const q = w.site.shops[i]; if (!q) return; const l = new THREE.PointLight(0xffd9a8, 24, 24, 1.3); l.position.set(q.x + Math.sin(q.ry) * 6, 4, q.z + Math.cos(q.ry) * 6); w.scene.add(l); }); const l = new THREE.PointLight(0xffe2ba, 16, 15, 1.4); put(g, l, 0, 3.6, 2); }
   const bx = []; for (let i = 0; i < 5; i++) { const q = new Batch(w.mats, {}), h = new THREE.Group(); q.box(0.8, 0.6, 0.7, 0xc79a63, 0, 0, 0); q.box(0.82, 0.12, 0.72, [C.cyan, C.mag, C.yel, C.grn, C.org][i], 0, 0.05, 0); q.build(h); g.add(h); bx.push(h); } w.tick.push(t => bx.forEach((h, i) => h.position.set(-3.7 + (t * 0.8 + i * 1.5) % 7.4, 1.48, 1.3)));
-  [-2, 1.8].forEach((x, i) => { const r = robot(w.mats, i ? C.yel : C.blue, i); put(g, r, x, 0.27, -0.2); w.tick.push(t => r.userData.type(t * 0.6 + i)); }); g.add(glow(0xffd29a, [12, 9], 0, 4.5, 0.42, 0.4));
+  [-2, 1.8].forEach((x, i) => { const r = robot(w.mats, i ? C.yel : C.blue, i, 'helm'); put(g, r, x, 0.27, -0.2); w.tick.push(t => r.userData.type(t * 0.6 + i)); }); g.add(glow(0xffd29a, [12, 9], 0, 4.5, 0.42, 0.4));
   place(w, g, 'hub', { name: 'Отправка', icon: '📦', color: C.blue, size: [10, 6, 9], cam: [-6, 6.5, 18], look: [0, 3.2, 0] });
 }
 
@@ -282,6 +283,6 @@ function park(w) {
   b.cyl(3.5, 3.5, 0.3, 0xcfc7b8, 6, 0.1, -5.6, 26); b.build(g); const wt = new THREE.Mesh(new THREE.CircleGeometry(3.1, 26).rotateX(-Math.PI / 2), w.water); put(g, wt, 6, 0.28, -5.6);
   w.treesAt = (w.treesAt || []).concat([[-11.6, -4, 1], [-9, -9, 1.2, 1], [-3.6, -11.9, 1], [11.9, 3.6, 1.1], [9.4, 9.2, 1.2, 1], [-11.8, 4.2, 1.1], [-8.6, 9.4, 1], [3.9, 12, 0.9], [11.8, -3, 1, 1], [-4, 3.8, 0.8], [4.4, 3.9, 0.8]].map(q => [S.x + q[0], S.z + q[1], q[2], q[3]]));
   if (festive()) xmas(w, g); else { const f = new Batch(w.mats, {}), h = new THREE.Group(); f.cyl(2.6, 2.8, 0.7, 0xe6e0d4, 0, 0.4, 0, 26); f.cyl(0.4, 0.6, 1.9, 0xe6e0d4, 0, 1.2, 0, 12); f.cyl(1.2, 0.5, 0.3, 0xe6e0d4, 0, 2.2, 0, 18); f.build(h); g.add(h); }
-  [[-6.3, 6.6], [5.2, 6.4]].forEach(([x, z], i) => { const r = robot(w.mats, i ? C.mag : C.grn, i); put(g, r, x, 0.1, z, i ? 2.6 : 1.2); w.tick.push(t => { r.userData.idle(t); if ((t + i * 4) % 7 < 2) r.userData.wave(t); }); }); g.add(glow(0xffd29a, 26, 0, 0, 0.3, 0.2));
+  [[-6.3, 6.6], [5.2, 6.4]].forEach(([x, z], i) => { const r = robot(w.mats, i ? C.mag : C.grn, i, 'walker'); put(g, r, x, 0.1, z, i ? 2.6 : 1.2); w.tick.push(t => { r.userData.idle(t); if ((t + i * 4) % 7 < 2) r.userData.wave(t); }); }); g.add(glow(0xffd29a, 26, 0, 0, 0.3, 0.2));
   place(w, g, 'park', { name: 'Парк', icon: '🎄', color: C.grn, size: [20, 9, 20], cam: [10, 11, 25], look: [0, 3, 0] }); if (!festive()) w.places.park.icon = '🌳';
 }
