@@ -2138,7 +2138,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 11:40 · аксессуары: IMEI не сумма, сверка с группой</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 12:50 · хранятся 2 смены, файл не скачивается</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -3315,11 +3315,11 @@ function renderBackupStatus() {
   const el = document.getElementById('backupStatus');
   if (!el) return;
   const last = lsGet(LASTBACKUP_KEY);
-  if (!last) { el.textContent = 'Бэкап ещё ни разу не скачивали'; el.className = 'backup-status old'; return; }
+  if (!last) { el.textContent = ''; el.className = 'backup-status'; return; }
   const d = new Date(last);
   const hours = (Date.now() - d.getTime()) / 3600000;
-  el.textContent = 'Последний бэкап: ' + dayLabel(d) + ', ' + hhmm(d) + (hours > 24 ? ' — больше суток назад' : '');
-  el.className = 'backup-status' + (hours > 24 ? ' old' : '');
+  el.textContent = 'Последний бэкап: ' + dayLabel(d) + ', ' + hhmm(d);
+  el.className = 'backup-status';
 }
 
 function downloadBackup() {
@@ -5015,11 +5015,15 @@ function renderHistoryList() {
   });
 }
 
+// сколько закрытых смен хранить (старые удаляются при «Конец дня»); у второго профиля — без ограничения
+const KEEP_DAYS = MK.id === 'joramm' ? 2 : 0;
 async function endDay() {
   // есть ли вообще что сохранять
   const any = expenses.items.length || STORE_NAMES.some(n => data[n] && data[n].sheets.some(s => s.rashod.length || s.prihod.length));
   if (!any) { alert('Нет записей за сегодня — нечего закрывать.'); return; }
-  if (!confirm('Закрыть день? Все накладные сохранятся в историю, а магазины обнулятся для нового дня.')) return;
+  const drop = KEEP_DAYS ? history.slice(0, Math.max(0, history.length + 1 - KEEP_DAYS)) : [];
+  if (!confirm('Закрыть день? Все накладные сохранятся в историю, а магазины обнулятся для нового дня.' +
+    (drop.length ? '\n\nХранятся только ' + KEEP_DAYS + ' последние смены. Из истории удалится: ' + drop.map(d => d.label).join(', ') + '.' : ''))) return;
 
   const now = new Date();
   // снимок текущих данных
@@ -5028,6 +5032,8 @@ async function endDay() {
   const snapsSep = {};
   STAFF_LIST.filter(s => s.separate).forEach(s => { snapsSep[s.code] = loadSepSnaps(s.code); });
   history.push({ date: now.toISOString(), label: dayLabel(now), stores: snapshot, posModels: loadPosModels(), reports: reports.slice(), snaps: loadSnaps(), snapsSep: snapsSep, snapsJahon: loadSepSnaps('J'), snapsBilol: loadSepSnaps('J'), snapsEldor: loadSepSnaps('E'), snapsQuvonch: loadSepSnaps('Q'), snapsAbdulaziz: loadSepSnaps('A'), expenses: { items: expenses.items.slice(), inCash: !!expCfg.inCash }, cashChecks: cashChecks.slice(), cashOut: cashOut.slice(), posChecks: posvChecks().map(posvSlim), acc: Object.assign(accLoad(), { rate: accRate(), skip: undefined }) });
+
+  if (drop.length) history.splice(0, drop.length);
 
   // обнуляем магазины и отчёты смены
   data = {};
@@ -5041,9 +5047,7 @@ async function endDay() {
   savePosModels([]);
   addDayRows();
 
-  // запускаем сохранение и сразу скачиваем бэкап (пока действует нажатие кнопки — иначе Safari может заблокировать)
   const pending = [saveHistory(), saveReports(), save(), saveExpenses()];
-  try { downloadBackup(); } catch (e) { console.error('auto backup failed', e); }
   await Promise.all(pending);
   goHome();
   // вам в личку: PDF накладных + итоги ishonch / imkon / MK Virtu
