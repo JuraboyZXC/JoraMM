@@ -1118,6 +1118,10 @@ html.rd :is(#homeView, #storeView, #historyView) .totals::after {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='300' viewBox='0 0 1200 300'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='2'%3E%3Cpath d='M0 60 Q150 20 300 60 T600 60 T900 60 T1200 60'/%3E%3Cpath d='M0 110 Q150 70 300 110 T600 110 T900 110 T1200 110'/%3E%3Cpath d='M0 160 Q150 120 300 160 T600 160 T900 160 T1200 160'/%3E%3Cpath d='M0 210 Q150 170 300 210 T600 210 T900 210 T1200 210'/%3E%3Cpath d='M0 260 Q150 220 300 260 T600 260 T900 260 T1200 260'/%3E%3C/g%3E%3C/svg%3E") right -60px top -20px / 1200px 300px no-repeat,
     radial-gradient(520px 260px at 92% 0%, rgba(140, 194, 255, .30), transparent 70%);
 }
+html.rd #homeView .totals.wx::after { display: none; }
+html.rd #homeView .totals .wx-sky { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+html.rd #homeView .totals.wx :is(.rd-hero-top > span, .lbl, .val, .cnt) { text-shadow: 0 1px 3px rgba(6, 18, 48, .38); }
+html.rd #homeView .totals.wx .sellers-bar * { text-shadow: none !important; }
 html.rd .rd-hero-top {
   grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
   font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .78); letter-spacing: .01em;
@@ -2155,7 +2159,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 16:20 · SamTech: строки можно переставлять</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 17:54 · фон по погоде Самарканда</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -2569,6 +2573,13 @@ html.rd #loginInput2 { margin-top: 10px; }
     </div>
     <div class="field"><label>PIN-код профиля</label>
       <button type="button" class="btn btn-ghost" style="width:100%;" onclick="closeSettings(); changePin()">Изменить PIN-код</button>
+    </div>
+    <div class="field" id="wxField"><label>Фон по погоде</label>
+      <div class="calc-modes" id="wxModes">
+        <button type="button" class="calc-mode" data-w="on" onclick="setWx('on')">Как на улице</button>
+        <button type="button" class="calc-mode" data-w="off" onclick="setWx('off')">Обычный синий</button>
+      </div>
+      <div class="st-note" style="margin-top:6px;"><span id="wxNow"></span> Данные: <a href="https://www.met.no/en" target="_blank" rel="noopener" style="color:inherit;">MET Norway</a> (CC BY 4.0).</div>
     </div>
     <div class="field"><label>Снег</label>
       <div class="calc-modes" id="snowModes">
@@ -7916,7 +7927,7 @@ const Snow = (function () {
 })();
 if (snowOn()) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => Snow.start()); else Snow.start(); }
 function setTheme(t) { try { localStorage.setItem('makon_theme_v1', t); } catch (e) {} if (window.applyTheme) applyTheme(); renderThemeModes(); }
-function openSettings() { closeMenu(); renderThemeModes(); renderSnowModes(); document.getElementById('settingsOverlay').classList.add('open'); }
+function openSettings() { closeMenu(); renderThemeModes(); renderSnowModes(); renderWxModes(); document.getElementById('settingsOverlay').classList.add('open'); }
 function closeSettings() { document.getElementById('settingsOverlay').classList.remove('open'); }
 // ---------- хранилище: место в браузере и на сервере ----------
 const LOCAL_QUOTA = 5 * 1024 * 1024;     // Safari: ~5 МБ на сайт
@@ -9044,6 +9055,323 @@ async function syncBoot() {
 }
 
 (async () => { try { await syncBoot(); } catch (e) { console.error('sync boot', e); } await load(); loadExpenses(); loadCash(); statsStartTs(); try { localStorage.removeItem('makon_tg_v1'); } catch (e) {} const mig = migrateAutoRowsToExpenses(); if (addDayRows() || mig) { await save(); await saveExpenses(); } goHome(); })();
+
+// ---------- фон по погоде: карточка смены на главной (только профиль JoraMM) ----------
+// Время суток — по настоящей высоте солнца над Самаркандом, погода — прогноз MET Norway через функцию weather.
+// Блок только рисует: записей накладных не читает и не меняет.
+const WX_ON = MK.id === 'joramm';
+function wxEnabled() { try { return WX_ON && localStorage.getItem('makon_wx_v1') !== 'off'; } catch (e) { return WX_ON; } }
+function setWx(v) { try { localStorage.setItem('makon_wx_v1', v); } catch (e) {} renderWxModes(); if (v === 'on') Weather.start(); else Weather.stop(); }
+function renderWxModes() {
+  const f = document.getElementById('wxField'); if (!f) return;
+  f.style.display = WX_ON ? '' : 'none';
+  const v = wxEnabled() ? 'on' : 'off';
+  document.querySelectorAll('#wxModes .calc-mode').forEach(b => b.classList.toggle('active', b.dataset.w === v));
+  document.getElementById('wxNow').textContent = Weather.text();
+}
+const Weather = (function () {
+  const LAT = 39.65, LON = 66.96, KEY = 'makon_wxdata_v1', RAD = Math.PI / 180;
+  let host = null, cv = null, cx = null, base = null, mid = null, midAt = 0, W = 0, H = 0, dpr = 1, raf = 0, last = 0, baseAt = 0, seen = true;
+  let fc = null, tried = 0, timer = 0, io = null, ro = null, force = null;
+  let cur = null, clouds = [], drops = [], stars = [], tint = {}, flash = 0, nextFlash = 0;
+  const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), step = (v, a, b) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const css = (c, a) => 'rgba(' + c.map(v => Math.round(v)).join(',') + ',' + (a == null ? 1 : a) + ')';
+  function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+  // ---------- солнце и луна ----------
+  function sunAt(ms) {
+    const d = (ms - Date.UTC(2000, 0, 1, 12)) / 864e5;
+    const g = (357.529 + 0.98560028 * d) * RAD, L = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, e = 23.439 * RAD;
+    const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+    const st = (280.46062 + 360.98564737 * d + LON) * RAD;
+    let ha = (st - ra) % (2 * Math.PI); if (ha > Math.PI) ha -= 2 * Math.PI; if (ha < -Math.PI) ha += 2 * Math.PI;
+    const alt = Math.asin(Math.sin(LAT * RAD) * Math.sin(dec) + Math.cos(LAT * RAD) * Math.cos(dec) * Math.cos(ha));
+    const half = Math.acos(clamp(-Math.tan(LAT * RAD) * Math.tan(dec), -1, 1));
+    return { alt: alt / RAD, am: ha < 0, pos: clamp(0.5 + ha / half / 2, -0.15, 1.15) };
+  }
+  const moonPhase = ms => (((ms - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588) % 1 + 1) % 1;
+
+  // цвета неба по высоте солнца: верх, середина, низ
+  const SKY = [
+    [-16, ['#060b22', '#0b1740', '#162654']],
+    [-8, ['#0b1440', '#1e2a6b', '#3d3375']],
+    [-3, ['#1b2e78', '#54509c', '#b8687c'], ['#1c1f5e', '#6a3279', '#c24d45']],
+    [1.5, ['#2b58ae', '#7079bd', '#d28460'], ['#37307f', '#a8406b', '#dd6637']],
+    [6, ['#2467ca', '#4b8ad8', '#c9966f'], ['#3357ad', '#a95f80', '#d97c40']],
+    [13, ['#125cd0', '#2479e4', '#4d9aea']],
+    [26, ['#0b57d0', '#1a75ec', '#3f97f4']],
+  ].map(k => [k[0], k[1].map(hex), (k[2] || k[1]).map(hex)]);
+  function skyColors(s) {
+    const c = s.am ? 1 : 2;
+    if (s.alt <= SKY[0][0]) return SKY[0][c];
+    for (let i = 1; i < SKY.length; i++) if (s.alt <= SKY[i][0]) {
+      const a = SKY[i - 1], b = SKY[i], t = (s.alt - a[0]) / (b[0] - a[0]);
+      return a[c].map((v, k) => mix(v, b[c][k], t));
+    }
+    return SKY[SKY.length - 1][c];
+  }
+
+  // ---------- прогноз ----------
+  function parse(code, cloud, mm) {
+    const s = String(code || ''), o = { cloud: clamp((cloud || 0) / 100, 0, 1), rain: 0, snow: 0, fog: 0, storm: /thunder/.test(s) };
+    const pow = /light/.test(s) ? 0.35 : /heavy/.test(s) ? 1 : 0.65;
+    if (/sleet/.test(s)) { o.rain = pow * 0.6; o.snow = pow * 0.5; }
+    else if (/snow/.test(s)) o.snow = pow;
+    else if (/rain/.test(s)) o.rain = Math.max(pow, clamp((mm || 0) / 4, 0, 1));
+    if (/fog/.test(s)) { o.fog = 1; o.cloud = Math.max(o.cloud, 0.7); }
+    if (o.rain || o.snow) { o.cloud = Math.max(o.cloud, /showers/.test(s) ? 0.7 : 0.9); o.fog = Math.max(o.fog, o.rain * 0.45); }
+    return o;
+  }
+  function hourAt(ms) {
+    if (!fc || !fc.hours || !fc.hours.length) return null;
+    let h = null; fc.hours.forEach(x => { if (x.t <= ms) h = x; });
+    if (!h && fc.hours[0].t - ms < 2 * 3600e3) h = fc.hours[0];
+    return h && ms - h.t < 2 * 3600e3 ? h : null;   // старый прогноз не показываем: будет просто ясное небо
+  }
+  const nowMs = () => force && force.t ? force.t : Date.now();
+  function target() {
+    if (force && force.s) return Object.assign(parse(force.s, force.c, force.p), { w: force.w || 2 });
+    const h = hourAt(nowMs());
+    return h ? Object.assign(parse(h.s, h.c, h.p), { w: h.w || 1 }) : { cloud: 0.12, rain: 0, snow: 0, fog: 0, storm: false, w: 1.5 };
+  }
+  function fromMet(d) {
+    const end = Date.now() + 48 * 3600e3;
+    return { at: Date.now(), hours: d.properties.timeseries.filter(x => x.data.next_1_hours && Date.parse(x.time) < end).map(x => {
+      const i = x.data.instant.details, n = x.data.next_1_hours;
+      return { t: Date.parse(x.time), s: n.summary.symbol_code, p: (n.details || {}).precipitation_amount || 0, c: i.cloud_area_fraction, k: i.air_temperature, w: i.wind_speed };
+    }) };
+  }
+  async function pull() {
+    if (!wxEnabled() || Date.now() - tried < 60e3 || (fc && Date.now() - fc.got < 30 * 60e3)) return;
+    tried = Date.now();
+    let d = null;
+    try { if (sync.client && sync.user) { const r = await sync.client.functions.invoke('weather', { body: {} }); if (!r.error && r.data && r.data.hours) d = r.data; } } catch (e) {}
+    if (!d) try { const r = await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=' + LAT + '&lon=' + LON); if (r.ok) d = fromMet(await r.json()); } catch (e) {}
+    if (!d) return;   // нет интернета — время суток меняется и без прогноза
+    fc = { got: Date.now(), hours: d.hours };
+    try { localStorage.setItem(KEY, JSON.stringify(fc)); } catch (e) {}
+    baseAt = 0; wake();
+  }
+  function text() {
+    if (!wxEnabled()) return 'Обычный синий фон.';
+    const h = hourAt(Date.now());
+    if (!h) return 'Прогноз ещё не загрузился — показываю только время суток.';
+    const o = parse(h.s, h.c, h.p), n = sunAt(Date.now()).alt < -0.8;
+    const s = o.storm ? 'гроза' : o.rain && o.snow ? 'дождь со снегом' : o.snow ? 'снег' : o.rain ? 'дождь' : o.fog === 1 ? 'туман' : o.cloud > 0.8 ? 'пасмурно' : o.cloud > 0.3 ? 'облачно' : n ? 'ясная ночь' : 'ясно';
+    return 'Сейчас в Самарканде: ' + s + ', ' + (h.k > 0 ? '+' : '') + Math.round(h.k) + '°.';
+  }
+
+  // ---------- рисование ----------
+  function size() {
+    const r = host.getBoundingClientRect(); if (r.width < 10) return false;
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    if (Math.abs(r.width - W) < 0.5 && Math.abs(r.height - H) < 0.5 && d === dpr) return true;
+    W = r.width; H = r.height; dpr = d;
+    [cv, base, mid].forEach(c => { c.width = Math.ceil(W * dpr); c.height = Math.ceil(H * dpr); });
+    const q = rnd(77); stars = [];
+    for (let i = 0, n = Math.round(W * H / 2600); i < n; i++) stars.push({ x: q() * W, y: Math.pow(q(), 1.3) * H * 0.75, r: 0.4 + q() * q() * 1.3, p: q() * 6.3, v: 0.6 + q() * 1.6 });
+    clouds = [];
+    for (let i = 0; i < 12; i++) clouds.push({ x: q() * 1.3 - 0.15, y: q(), k: i % 4, z: 0.55 + q() * 0.75, need: i / 12, v: 0.6 + q() * 0.8 });
+    drops = []; for (let i = 0, n = Math.round(W * H / 900); i < n; i++) drops.push({ x: q(), y: q(), z: 0.4 + q() * 0.6, p: q() * 6.3 });
+    baseAt = midAt = 0; return true;
+  }
+  const phone = () => W < 560;
+  function sunXY(s) {
+    const up = step(s.alt, -2, 24);
+    return phone() ? [W * (0.5 + 0.14 * s.pos), H * (0.6 - 0.45 * up)] : [W * (0.515 + 0.125 * s.pos), H * (0.66 - 0.42 * up)];
+  }
+  function hills(c, amp, y0, col, seed) {
+    const q = rnd(seed), p = [q() * 6, q() * 6, q() * 6, q() * 6];
+    c.beginPath(); c.moveTo(0, H);
+    for (let x = 0; x <= W + 4; x += 4) {
+      const u = x / 1180 * 6.28;
+      c.lineTo(x, H * y0 - amp * (0.5 * Math.sin(u * 1.3 + p[0]) + 0.3 * Math.abs(Math.sin(u * 2.9 + p[1])) + 0.16 * Math.abs(Math.sin(u * 6.1 + p[2])) + 0.05 * Math.sin(u * 15 + p[3])));
+    }
+    c.lineTo(W, H); c.closePath(); c.fillStyle = col; c.fill();
+  }
+  function glow(c, x, y, r, col, a) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, css(col, a)); g.addColorStop(0.4, css(col, a * 0.35)); g.addColorStop(1, css(col, 0));
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  function scene(s, o) {
+    const day = step(s.alt, -6, 9), dull = Math.pow(o.cloud, 1.8) * 0.72 + Math.max(o.rain, o.snow * 0.8, o.fog * 0.8) * 0.24;
+    const grey = [mix(hex('#0b1020'), hex('#465468'), day), mix(hex('#141b2e'), hex('#5a697e'), day), mix(hex('#1e2740'), hex('#74839a'), day)];
+    return { day: day, dull: clamp(dull, 0, 0.94), low: step(s.alt, -7, -1) * (1 - step(s.alt, 5, 14)), cols: skyColors(s).map((v, i) => mix(v, grey[i], clamp(dull, 0, 0.94))) };
+  }
+  // небо, солнце, луна и горы меняются медленно — рисуем раз в 20 секунд
+  function drawBase(ms, o) {
+    const s = sunAt(ms), q = scene(s, o), c = base.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalAlpha = 1;
+    const g = c.createLinearGradient(0, 0, 0, H * 0.95);
+    g.addColorStop(0, css(q.cols[0])); g.addColorStop(0.5, css(q.cols[1])); g.addColorStop(1, css(q.cols[2]));
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (document.documentElement.getAttribute('data-theme') === 'dark') { c.fillStyle = 'rgba(4,8,20,' + 0.14 * q.day + ')'; c.fillRect(0, 0, W, H); }
+    const clear = 1 - q.dull, R = phone() ? 13 : 25, disc = clamp((clear - 0.3) * 2.4, 0, 1);
+    if (s.alt > -7) {
+      const xy = sunXY(s), x = xy[0], y = xy[1], up = step(s.alt, -3, 1), warm = mix(hex('#ffe9a0'), hex(s.am ? '#ffb27a' : '#ff8a4a'), q.low);
+      glow(c, x, y, (phone() ? 170 : 430) * (0.8 + 0.5 * q.low), warm, (0.42 + 0.25 * q.low) * clear);
+      if (disc > 0.01 && up > 0.01) {
+        glow(c, x, y, R * 4, mix(warm, [255, 255, 255], 0.3), 0.95 * disc * up);
+        // мягкие лучи днём
+        c.save(); c.translate(x, y); c.rotate(0.2);
+        for (let i = 0; i < 12; i++) {
+          const L = R * (i % 2 ? 3.3 : 4.6), g2 = c.createLinearGradient(R, 0, L, 0); g2.addColorStop(0, css(warm, 0.3 * disc * up * (1 - q.low))); g2.addColorStop(1, css(warm, 0));
+          c.fillStyle = g2; c.beginPath(); c.moveTo(R, -R * 0.2); c.lineTo(L, -R * 0.05); c.lineTo(L, R * 0.05); c.lineTo(R, R * 0.2); c.fill(); c.rotate(Math.PI / 6);
+        }
+        c.restore();
+      }
+      if (s.alt > -2.5 && disc > 0.01) {
+        const d = c.createRadialGradient(x, y, 0, x, y, R);
+        d.addColorStop(0, css(mix([255, 255, 250], hex(s.am ? '#fff0cf' : '#ffe0ac'), q.low), disc)); d.addColorStop(0.72, css(mix(hex('#ffec8f'), hex(s.am ? '#ffd592' : '#ffb765'), q.low), disc)); d.addColorStop(1, css(mix(hex('#ffd84a'), hex(s.am ? '#ffbd72' : '#ff9a4c'), q.low), disc));
+        c.beginPath(); c.arc(x, y, R, 0, 7); c.fillStyle = d; c.fill();
+      }
+    }
+    const night = 1 - step(s.alt, -9, -4);
+    if (night > 0.02) moon(c, moonPhase(ms), night * clamp(clear * 1.3, 0, 1));
+    const far = mix(q.cols[2], hex('#0a1634'), 0.42 + 0.1 * (1 - q.day)), near = mix(q.cols[1], hex('#071029'), 0.6);
+    const hz = o.fog * 0.55 + o.rain * 0.2;
+    hills(c, H * 0.17, 0.79, css(mix(far, q.cols[2], hz), 0.85), 11); hills(c, H * 0.12, 0.93, css(mix(near, q.cols[2], hz * 0.7), 0.9), 29);
+    return q;
+  }
+  function moon(c, ph, a) {
+    const r = phone() ? 10 : 20, x = W * (phone() ? 0.57 : 0.585), y = H * (phone() ? 0.14 : 0.26), lit = (1 - Math.cos(ph * 2 * Math.PI)) / 2;
+    glow(c, x, y, r * 6, hex('#b9cdff'), 0.34 * a * (0.25 + 0.75 * lit));
+    c.save(); c.globalAlpha = a; c.translate(x, y); c.rotate(0.35);
+    c.beginPath(); c.arc(0, 0, r, 0, 7); c.fillStyle = 'rgba(190,205,255,.10)'; c.fill();
+    if (ph > 0.5) c.scale(-1, 1);                       // растущая светится справа, убывающая — слева
+    const k = Math.cos((ph > 0.5 ? 1 - ph : ph) * 2 * Math.PI);
+    c.beginPath(); c.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); c.ellipse(0, 0, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, k > 0);
+    c.fillStyle = '#f3f0df'; c.fill(); c.clip();
+    c.fillStyle = 'rgba(150,150,140,.28)'; [[4, -6, 5], [-5, 3, 6], [7, 7, 4], [-3, -10, 3]].forEach(m => { c.beginPath(); c.arc(m[0] * r / 20, m[1] * r / 20, m[2] * r / 20, 0, 7); c.fill(); });
+    c.restore();
+  }
+  // облако: мягкие клубы с плоским низом, сверху светлее
+  function cloudImg(k, top, bot) {
+    const id = k + css(top) + css(bot);
+    if (tint[k] && tint[k].id === id) return tint[k].c;
+    const c = document.createElement('canvas'); c.width = 360; c.height = 150;
+    const g = c.getContext('2d'), q = rnd(400 + k * 37);
+    for (let i = 0; i < 30; i++) {
+      const u = q(), x = 60 + u * 240, env = Math.sin(u * Math.PI), r = 15 + env * (18 + q() * 22), y = 104 - q() * env * 44;
+      const f = g.createRadialGradient(x, y, r * 0.15, x, y, r); f.addColorStop(0, 'rgba(255,255,255,.62)'); f.addColorStop(0.65, 'rgba(255,255,255,.3)'); f.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    g.globalCompositeOperation = 'source-in';
+    const l = g.createLinearGradient(0, 30, 0, 130); l.addColorStop(0, css(top)); l.addColorStop(1, css(bot));
+    g.fillStyle = l; g.fillRect(0, 0, 360, 150);
+    tint[k] = { id: id, c: c }; return c;
+  }
+  let q0 = null;
+  // небо, звёзды, облака и туман движутся медленно: этот слой обновляется реже, чем дождь и снег
+  function drawMid(t, dt, s, q, o, still) {
+    const c = mid.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(base, 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const sa = (1 - step(s.alt, -11, -5)) * (1 - q.dull);
+    if (sa > 0.02) { c.fillStyle = '#fff'; stars.forEach(z => { c.globalAlpha = sa * (0.5 + 0.4 * Math.sin(t / 1000 * z.v + z.p)); c.beginPath(); c.arc(z.x, z.y, z.r, 0, 7); c.fill(); }); }
+    // облака
+    const bad = Math.max(o.rain, o.snow * 0.5), lit = mix(mix(hex('#3a4668'), [255, 255, 255], q.day), hex(s.am ? '#ffd0b0' : '#ffae86'), q.low * 0.75 * (1 - q.dull));
+    const top = mix(lit, mix(hex('#1f283c'), hex('#8b99ac'), q.day), q.dull * 0.9).map(v => Math.round(v / 6) * 6), bot = mix(top, mix(q.cols[1], hex('#1c2536'), 0.35), 0.45 + 0.3 * bad).map(v => Math.round(v / 6) * 6);
+    clouds.forEach(z => {
+      const a = clamp((o.cloud - z.need) * 5, 0, 1); 
+      if (!still) { z.x += dt * z.v * (3 + o.w * 1.6) / 1000 / W; if (z.x > 1.25) z.x = -0.35; }
+      if (a <= 0) return;
+      const wd = (phone() ? 190 : 360) * z.z * (1 + 0.5 * q.dull), ht = wd * 150 / 360;
+      c.globalAlpha = a * (0.42 + 0.34 * q.dull) * (0.75 + 0.25 * q.day);
+      c.drawImage(cloudImg(z.k, top, bot), z.x * W - wd / 2 + wd * 0.1, H * (z.y * 0.42 - 0.1) - ht * 0.2, wd, ht);
+    });
+    // туман
+    if (o.fog > 0.02) for (let i = 0; i < 4; i++) {
+      const y = H * (0.3 + i * 0.17), x = ((i * 0.37 + (still ? 0 : t / 1000 * (0.006 + i * 0.002))) % 1.6 - 0.3) * W, rw = W * 0.62, rh = H * 0.26;
+      c.save(); c.translate(x, y); c.scale(1, rh / rw);
+      const f = c.createRadialGradient(0, 0, 0, 0, 0, rw), col = mix(hex('#4a556e'), hex('#c3cedb'), q.day);
+      f.addColorStop(0, css(col, 0.5 * o.fog)); f.addColorStop(1, css(col, 0)); c.globalAlpha = 1; c.fillStyle = f; c.fillRect(-rw, -rw, rw * 2, rw * 2); c.restore();
+    }
+    c.globalAlpha = 1;
+  }
+  function draw(t, dt) {
+    const ms = nowMs(), o = cur;
+    if (!baseAt || t - baseAt > 20000 || o.moving) { q0 = drawBase(ms, o); baseAt = t; }
+    const q = q0, c = cx, still = calm();
+    if (!midAt || t - midAt > 75) { drawMid(t, midAt ? Math.min(250, t - midAt) : 0, sunAt(ms), q, o, still); midAt = t; }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(mid, 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // дождь
+    if (o.rain > 0.02) {
+      const lean = clamp(o.w * 0.02, 0.05, 0.3), n = Math.round(drops.length * (0.3 + 0.7 * o.rain));
+      c.strokeStyle = css(mix(hex('#9fb2d6'), hex('#dfeaf8'), q.day)); c.lineCap = 'round';
+      for (let b = 0; b < 3; b++) {
+        c.globalAlpha = (0.16 + b * 0.13) * clamp(o.rain * 2, 0, 1); c.lineWidth = 0.7 + b * 0.35; c.beginPath();
+        for (let i = b; i < n; i += 3) {
+          const d = drops[i], z = 0.6 + b * 0.25, len = 9 + 9 * b * 0.6 + d.z * 7;
+          if (!still) { d.y += dt * (0.52 + 0.3 * b) / H * z; if (d.y > 1.05) { d.y = -0.1; d.x = Math.random(); } }
+          const x = ((d.x + d.y * lean * H / W) % 1.05) * W, y = d.y * H; c.moveTo(x, y); c.lineTo(x + len * lean, y + len);
+        }
+        c.stroke();
+      }
+    }
+    // снег
+    if (o.snow > 0.02) {
+      const n = Math.round(drops.length * (0.25 + 0.5 * o.snow)); c.fillStyle = '#fff';
+      for (let i = 0; i < n; i++) {
+        const d = drops[i];
+        if (!still) { d.y += dt * (0.016 + 0.03 * d.z) / H; if (d.y > 1.04) { d.y = -0.05; d.x = Math.random(); } }
+        c.globalAlpha = 0.35 + 0.5 * d.z; c.beginPath(); c.arc(((d.x + Math.sin(t / 1700 + d.p) * 0.008 + d.y * o.w * 0.006) % 1) * W, d.y * H, 0.7 + d.z * 1.6, 0, 7); c.fill();
+      }
+    }
+    // далёкая зарница — мягкая и редкая
+    if (o.storm && !still) {
+      if (!nextFlash) nextFlash = t + 4000;
+      if (t > nextFlash) { flash = 1; nextFlash = t + 9000 + Math.random() * 9000; }
+      if (flash > 0.01) { glow(c, W * 0.6, 0, W * 0.5, hex('#e6ecff'), 0.3 * flash); flash *= Math.pow(0.5, dt / 140); }
+    }
+    // лёгкое затемнение под цифрами слева: белый текст читается при любой погоде
+    c.globalAlpha = 1;
+    const sw = W * (phone() ? 0.6 : 0.46), f = c.createLinearGradient(0, 0, sw, 0), dk = mix(q.cols[0], [4, 12, 36], 0.6);
+    f.addColorStop(0, css(dk, 0.34)); f.addColorStop(0.7, css(dk, 0.2)); f.addColorStop(1, css(dk, 0)); c.fillStyle = f; c.fillRect(0, 0, sw, H);
+  }
+  function frame(t) {
+    raf = 0;
+    if (!cv || !cv.isConnected) return;
+    if (document.hidden || !seen || !host.offsetParent) return;      // карточку не видно — не рисуем совсем
+    const busy = cur && (cur.rain > 0.02 || cur.snow > 0.02 || cur.moving), gap = busy ? 30 : 95;
+    if (!force && t - last < gap) { raf = requestAnimationFrame(frame); return; }
+    const dt = Math.min(120, t - last); last = t;
+    if (!size()) { raf = requestAnimationFrame(frame); return; }
+    const to = target();
+    if (!cur) cur = Object.assign({}, to);
+    let mv = false;   // погода меняется плавно
+    ['cloud', 'rain', 'snow', 'fog', 'w'].forEach(k => { const d = to[k] - cur[k]; if (Math.abs(d) > 0.01) { cur[k] += d * Math.min(1, dt / 1500); mv = true; } else cur[k] = to[k]; });
+    cur.storm = to.storm; cur.moving = mv;
+    draw(t, dt);
+    if (!calm() || mv) raf = requestAnimationFrame(frame);
+  }
+  function wake() { if (cv && !raf) { last = performance.now() - 40; raf = requestAnimationFrame(frame); } }
+  function start() {
+    if (!wxEnabled() || cv) return;
+    host = document.querySelector('#homeView .totals'); if (!host) return;
+    try { fc = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    cv = document.createElement('canvas'); cv.className = 'wx-sky'; cv.setAttribute('aria-hidden', 'true'); base = document.createElement('canvas'); mid = document.createElement('canvas'); midAt = 0;
+    cx = cv.getContext('2d'); W = H = 0; cur = null;
+    host.appendChild(cv); host.classList.add('wx');
+    if (window.IntersectionObserver) { io = new IntersectionObserver(r => { seen = r[r.length - 1].isIntersecting; if (seen) wake(); }); io.observe(host); }
+    if (window.ResizeObserver) { ro = new ResizeObserver(wake); ro.observe(host); }
+    timer = setInterval(() => { pull(); wake(); }, 20000);
+    setTimeout(pull, 2500); wake();
+  }
+  function stop() {
+    clearInterval(timer); cancelAnimationFrame(raf); raf = 0;
+    if (io) io.disconnect(); if (ro) ro.disconnect(); io = ro = null;
+    if (host) host.classList.remove('wx');
+    if (cv) cv.remove(); cv = null;
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pull(); wake(); } });
+  return { start: start, stop: stop, text: text, sun: sunAt, test: f => { force = f; cur = null; baseAt = 0; wake(); } };
+})();
+if (WX_ON) { try { Weather.start(); } catch (e) {} }
+
 </script>
 <div class="mbar" id="mbar" style="display:none">
   <button class="r" onclick="openModal('rashod')"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Расход</button>
