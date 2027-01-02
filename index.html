@@ -2059,7 +2059,7 @@ html.rd .acc-rate { margin-left: auto; font-size: 14px; color: var(--rd-muted); 
 html.rd .acc-info { font-size: 13px; color: var(--rd-muted); } html.rd .acc-info a { color: var(--rd-brand); }
 html.rd .acc-msg { margin-top: 10px; padding: 10px 14px; border-radius: 12px; font-weight: 600; font-size: 14px; background: var(--rd-green-soft); color: var(--rd-green-ink); } html.rd .acc-msg.bad { background: var(--rd-amber-soft, #fff8e6); color: var(--rd-ink); } html.rd .acc-msg .btn { margin-left: 8px; }
 html.rd .acc-card, html.rd .acc-bad { border: 1px solid var(--rd-border); border-radius: 14px; margin-top: 8px; background: var(--rd-surface); color: var(--rd-ink); overflow: hidden; } html.rd .acc-bad { border-color: #e0a030; } html.rd .acc-h { padding: 11px 15px; font-weight: 700; font-size: 14px; background: var(--rd-amber-soft, #fff8e6); }
-html.rd .acc-card summary, html.rd .acc-tot { display: flex; align-items: center; gap: 12px; padding: 12px 15px; cursor: pointer; font-size: 15px; } html.rd .acc-tot { cursor: default; font-weight: 700; font-size: 16px; color: var(--rd-ink); }
+html.rd .acc-card summary, html.rd .acc-tot { display: flex; align-items: center; gap: 12px; padding: 12px 15px; cursor: pointer; font-size: 15px; } html.rd .acc-tot small { display: block; font-size: 12.5px; font-weight: 500; color: var(--rd-muted); } html.rd .acc-tot { cursor: default; font-weight: 700; font-size: 16px; color: var(--rd-ink); }
 html.rd .acc-card .nm { font-weight: 700; } html.rd .acc-card .nm small { margin-left: 8px; color: var(--rd-muted); font-weight: 500; } html.rd :is(.acc-card, .acc-tot) .s { margin-left: auto; color: var(--rd-muted); font-variant-numeric: tabular-nums; } html.rd :is(.acc-card summary, .acc-tot) b { min-width: 54px; text-align: right; font-variant-numeric: tabular-nums; }
 html.rd .acc-row { display: flex; align-items: center; gap: 10px; padding: 8px 15px; border-top: 1px solid var(--rd-border); font-size: 14.5px; } html.rd .acc-row .t { color: var(--rd-muted); font-size: 12.5px; min-width: 76px; } html.rd .acc-row .tx { flex: 1; min-width: 0; overflow-wrap: anywhere; } html.rd .acc-row .tx i { color: var(--rd-muted); font-style: normal; } html.rd .acc-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 html.rd .acc-row :is(select, input) { width: auto !important; max-width: 138px; margin: 0 !important; padding: 7px 9px !important; font-size: 14px !important; } html.rd .acc-row .acc-sum { width: 92px !important; }
@@ -2136,7 +2136,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 11:00 · раздел «Аксессуары»</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 11:20 · аксессуары: итог вверх и +1$ каждому</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -6081,9 +6081,20 @@ function accForgetChat() { if (!confirm('Отключить чтение это�
 setInterval(() => { if (sync.ready && accChat() && document.visibilityState === 'visible') tgCall('fetch', { box: 'acc' }).catch(() => {}); }, 30 * 60000);
 
 // --- окно ---
+// Доллары: общий итог всегда вверх (357,08 → 358), центы делим между продавцами так, чтобы строки сошлись с итогом,
+// и сверху по 1$ каждому продавцу.
+const ACC_PLUS = 1;
+function accUsd(L, r) {
+  L.base = 0; if (!r) { L.forEach(q => { q.usd = 0; }); return; }
+  L.base = Math.ceil(L.reduce((s, q) => s + q.sum, 0) / r - 1e-9);
+  L.forEach(q => { q.usd = Math.floor(q.sum / r + 1e-9); });
+  let left = L.base - L.reduce((s, q) => s + q.usd, 0);
+  L.slice().sort((x, y) => (y.sum % r) - (x.sum % r)).forEach(q => { if (left > 0) { q.usd++; left--; } });
+  L.forEach(q => { q.usd += ACC_PLUS; });
+}
 function accTotals(a) {
   const by = {}; a.items.forEach(x => { if (x.code && x.sum) { const q = by[x.code] || (by[x.code] = { code: x.code, sum: 0, items: [] }); q.sum += x.sum; q.items.push(x); } });
-  const L = Object.values(by).sort((p, q) => q.sum - p.sum), r = a.rate || accRate(); L.forEach(q => { q.usd = r ? Math.round(q.sum / r) : 0; }); return L;
+  const L = Object.values(by).sort((p, q) => q.sum - p.sum), r = a.rate || accRate(); accUsd(L, r); return L;
 }
 function openAcc() {
   closeMenu(); _accMsg = ''; _accDup = []; document.getElementById('accText').style.display = 'none'; document.getElementById('accChats').innerHTML = '';
@@ -6106,7 +6117,7 @@ function renderAcc() {
   if (bad.length) h += '<div class="acc-bad"><div class="acc-h">Не понял — ' + bad.length + '. Выберите продавца или сумму, пока в итог не входит</div>' + bad.map(x => accRowHtml(x, true)).join('') + '</div>';
   if (!a.items.length) h += '<div class="st-empty">Пока пусто. Скопируйте сообщения в группе, нажмите «Вставить», и программа сама разделит их по продавцам.</div>';
   h += L.map(q => '<details class="acc-card"' + (_accOpen[q.code] ? ' open' : '') + ' ontoggle="_accOpen[\'' + esc(q.code) + '\']=this.open"><summary><span class="nm">' + esc(accName(q.code)) + '<small>' + q.items.length + ' зап.</small></span><span class="s">' + fmtSum(q.sum) + ' сум</span><b>' + (accRate() ? fmt(q.usd) + '$' : '—') + '</b></summary>' + q.items.map(x => accRowHtml(x, true)).join('') + '</details>').join('');
-  if (L.length) h += '<div class="acc-tot"><span>Итого</span><span class="s">' + fmtSum(tot) + ' сум</span><b>' + (accRate() ? fmt(usd) + '$' : '—') + '</b></div>';
+  if (L.length) h += '<div class="acc-tot"><span>Итого' + (accRate() ? '<small>' + fmt(L.base) + '$ + по ' + ACC_PLUS + '$ каждому (' + L.length + ')</small>' : '') + '</span><span class="s">' + fmtSum(tot) + ' сум</span><b>' + (accRate() ? fmt(usd) + '$' : '—') + '</b></div>';
   document.getElementById('accBody').innerHTML = h;
   document.getElementById('accChatInfo').innerHTML = chat ? 'Бот читает группу «' + esc(chat.title) + '» · <a href="#" onclick="accForgetChat();return false">отключить</a>' : 'Бот к группе не подключён. Можно просто копировать и вставлять.';
   const b = document.getElementById('accExpBtn'); b.disabled = !L.length || !accRate() || st.same; b.textContent = st.same ? 'Уже в Расходах ✓' : st.mine.length ? 'Обновить в Расходах' : 'Добавить в Расходы';
@@ -6122,11 +6133,11 @@ function accClear() { const a = accLoad(); if (!confirm('Удалить все �
 async function accToExpenses() {
   const a = accLoad(), L = accTotals(a).filter(q => q.usd), st = accExpState(L), bad = a.items.filter(x => !x.code || !x.sum).length; if (!L.length) return;
   const hand = L.filter(q => expenses.items.some(x => !x.acc && x.code === q.code && x.type === 'Bonus'));
-  const msg = (st.mine.length ? 'Обновить Bonus в «Расходах»?' : 'Добавить Bonus в «Расходы»?') + '\n\n' + L.map(q => accName(q.code) + ' — ' + fmt(q.usd) + '$').join('\n') + '\n\nИтого ' + fmt(L.reduce((s, q) => s + q.usd, 0)) + '$ по курсу ' + fmtSum(accRate()) +
+  const msg = (st.mine.length ? 'Обновить Bonus в «Расходах»?' : 'Добавить Bonus в «Расходы»?') + '\n\n' + L.map(q => accName(q.code) + ' — ' + fmt(q.usd) + '$').join('\n') + '\n\nИтого ' + fmt(L.reduce((s, q) => s + q.usd, 0)) + '$ (' + fmt(L.reduce((s, q) => s + q.usd, 0) - L.length * ACC_PLUS) + '$ + по ' + ACC_PLUS + '$ каждому), курс ' + fmtSum(accRate()) +
     (hand.length ? '\n\nВнимание: Bonus уже вписан руками у: ' + hand.map(q => accName(q.code)).join(', ') + '. Он останется, и сумма сложится.' : '') + (bad ? '\n\nНе входит непонятных записей: ' + bad : '');
   if (!confirm(msg)) return;
   expenses.items = expenses.items.filter(x => !x.acc);   // свои прошлые строки заменяем, чужие не трогаем
-  const t = hhmm(new Date()); L.forEach((q, i) => expenses.items.push({ id: Date.now() + i, code: q.code, name: accName(q.code), type: 'Bonus', amount: q.usd, note: 'аксессуары, ' + fmtSum(q.sum) + ' сум', time: t, acc: true }));
+  const t = hhmm(new Date()); L.forEach((q, i) => expenses.items.push({ id: Date.now() + i, code: q.code, name: accName(q.code), type: 'Bonus', amount: q.usd, note: 'аксессуары, ' + fmtSum(q.sum) + ' сум + ' + ACC_PLUS + '$', time: t, acc: true }));
   await saveExpenses(); if (view === 'home') renderHome(); accSay('Записано в «Расходы» как Bonus', false);
 }
 function accHistHtml(a) {
