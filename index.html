@@ -2159,7 +2159,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 17:54 · фон по погоде Самарканда</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 18:15 · погода с аэропорта Самарканд</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -2579,7 +2579,7 @@ html.rd #loginInput2 { margin-top: 10px; }
         <button type="button" class="calc-mode" data-w="on" onclick="setWx('on')">Как на улице</button>
         <button type="button" class="calc-mode" data-w="off" onclick="setWx('off')">Обычный синий</button>
       </div>
-      <div class="st-note" style="margin-top:6px;"><span id="wxNow"></span> Данные: <a href="https://www.met.no/en" target="_blank" rel="noopener" style="color:inherit;">MET Norway</a> (CC BY 4.0).</div>
+      <div class="st-note" style="margin-top:6px;"><span id="wxNow"></span> Данные: аэропорт Самарканд (NOAA), <a href="https://www.met.no/en" target="_blank" rel="noopener" style="color:inherit;">MET Norway</a> (CC BY 4.0).</div>
     </div>
     <div class="field"><label>Снег</label>
       <div class="calc-modes" id="snowModes">
@@ -9057,7 +9057,8 @@ async function syncBoot() {
 (async () => { try { await syncBoot(); } catch (e) { console.error('sync boot', e); } await load(); loadExpenses(); loadCash(); statsStartTs(); try { localStorage.removeItem('makon_tg_v1'); } catch (e) {} const mig = migrateAutoRowsToExpenses(); if (addDayRows() || mig) { await save(); await saveExpenses(); } goHome(); })();
 
 // ---------- фон по погоде: карточка смены на главной (только профиль JoraMM) ----------
-// Время суток — по настоящей высоте солнца над Самаркандом, погода — прогноз MET Norway через функцию weather.
+// Время суток — по настоящей высоте солнца над Самаркандом. Погода — наблюдения аэропорта Самарканд (UZSS),
+// а если свежей записи нет, прогноз MET Norway; всё приходит через функцию weather.
 // Блок только рисует: записей накладных не читает и не меняет.
 const WX_ON = MK.id === 'joramm';
 function wxEnabled() { try { return WX_ON && localStorage.getItem('makon_wx_v1') !== 'off'; } catch (e) { return WX_ON; } }
@@ -9070,7 +9071,7 @@ function renderWxModes() {
   document.getElementById('wxNow').textContent = Weather.text();
 }
 const Weather = (function () {
-  const LAT = 39.65, LON = 66.96, KEY = 'makon_wxdata_v1', RAD = Math.PI / 180;
+  const LAT = 39.65, LON = 66.96, KEY = 'makon_wxdata_v2', RAD = Math.PI / 180;
   let host = null, cv = null, cx = null, base = null, mid = null, midAt = 0, W = 0, H = 0, dpr = 1, raf = 0, last = 0, baseAt = 0, seen = true;
   let fc = null, tried = 0, timer = 0, io = null, ro = null, force = null;
   let cur = null, clouds = [], drops = [], stars = [], tint = {}, flash = 0, nextFlash = 0;
@@ -9131,11 +9132,23 @@ const Weather = (function () {
     if (!h && fc.hours[0].t - ms < 2 * 3600e3) h = fc.hours[0];
     return h && ms - h.t < 2 * 3600e3 ? h : null;   // старый прогноз не показываем: будет просто ясное небо
   }
+  // что аэропорт записал сам: действует полтора часа
+  function obsAt(ms) { const o = fc && fc.obs; return o && ms - o.t > -6e5 && ms - o.t < 95 * 60e3 ? o : null; }
+  function fromObs(o) {
+    const wet = Math.max(o.rain, o.snow);
+    return { cloud: wet ? Math.max(o.cloud, 0.85) : o.fog === 1 ? Math.max(o.cloud, 0.7) : o.cloud, rain: o.rain, snow: o.snow, fog: Math.max(o.fog, o.rain * 0.45), storm: !!o.storm, w: o.w || 1 };
+  }
+  // прогноз часто обещает «слабый дождь» из десятых долей миллиметра — на улице при этом сухо
+  function fromHour(h) {
+    const o = parse(h.s, h.c, h.p);
+    if ((h.p || 0) < 0.3) { o.rain = o.snow = 0; o.storm = false; if (!/fog/.test(h.s)) o.fog = 0; }
+    o.w = h.w || 1; return o;
+  }
   const nowMs = () => force && force.t ? force.t : Date.now();
   function target() {
     if (force && force.s) return Object.assign(parse(force.s, force.c, force.p), { w: force.w || 2 });
-    const h = hourAt(nowMs());
-    return h ? Object.assign(parse(h.s, h.c, h.p), { w: h.w || 1 }) : { cloud: 0.12, rain: 0, snow: 0, fog: 0, storm: false, w: 1.5 };
+    const b = obsAt(nowMs()), h = hourAt(nowMs());
+    return b ? fromObs(b) : h ? fromHour(h) : { cloud: 0.12, rain: 0, snow: 0, fog: 0, storm: false, w: 1.5 };
   }
   function fromMet(d) {
     const end = Date.now() + 48 * 3600e3;
@@ -9145,23 +9158,24 @@ const Weather = (function () {
     }) };
   }
   async function pull() {
-    if (!wxEnabled() || Date.now() - tried < 60e3 || (fc && Date.now() - fc.got < 30 * 60e3)) return;
+    if (!wxEnabled() || Date.now() - tried < 60e3 || (fc && Date.now() - fc.got < 10 * 60e3)) return;
     tried = Date.now();
     let d = null;
-    try { if (sync.client && sync.user) { const r = await sync.client.functions.invoke('weather', { body: {} }); if (!r.error && r.data && r.data.hours) d = r.data; } } catch (e) {}
+    try { if (sync.client && sync.user) { const r = await sync.client.functions.invoke('weather', { body: {} }); if (!r.error && r.data && (r.data.obs || r.data.hours)) d = r.data; } } catch (e) {}
     if (!d) try { const r = await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=' + LAT + '&lon=' + LON); if (r.ok) d = fromMet(await r.json()); } catch (e) {}
     if (!d) return;   // нет интернета — время суток меняется и без прогноза
-    fc = { got: Date.now(), hours: d.hours };
+    fc = { got: Date.now(), hours: d.hours || [], obs: d.obs || null };
     try { localStorage.setItem(KEY, JSON.stringify(fc)); } catch (e) {}
     baseAt = 0; wake();
   }
   function text() {
     if (!wxEnabled()) return 'Обычный синий фон.';
-    const h = hourAt(Date.now());
-    if (!h) return 'Прогноз ещё не загрузился — показываю только время суток.';
-    const o = parse(h.s, h.c, h.p), n = sunAt(Date.now()).alt < -0.8;
+    const b = obsAt(Date.now()), h = b || hourAt(Date.now());
+    if (!h) return 'Погода ещё не загрузилась — показываю только время суток.';
+    const o = b ? fromObs(b) : fromHour(h), n = sunAt(Date.now()).alt < -0.8;
     const s = o.storm ? 'гроза' : o.rain && o.snow ? 'дождь со снегом' : o.snow ? 'снег' : o.rain ? 'дождь' : o.fog === 1 ? 'туман' : o.cloud > 0.8 ? 'пасмурно' : o.cloud > 0.3 ? 'облачно' : n ? 'ясная ночь' : 'ясно';
-    return 'Сейчас в Самарканде: ' + s + ', ' + (h.k > 0 ? '+' : '') + Math.round(h.k) + '°.';
+    const at = b && new Date(b.t + 5 * 3600e3).toISOString().slice(11, 16);   // время Самарканда
+    return 'Сейчас в Самарканде: ' + s + (o.fog > 0.3 && o.fog < 1 && !o.rain ? ', дымка' : '') + (h.k == null ? '' : ', ' + (h.k > 0 ? '+' : '') + Math.round(h.k) + '°') + (b ? ' (аэропорт, ' + at + ').' : ' (по прогнозу).');
   }
 
   // ---------- рисование ----------
