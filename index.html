@@ -2150,6 +2150,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-refresh" onclick="openPosv()">Сверка с POS</button>
           <button class="menu-item rdi rdi-alert" onclick="openCheck('shift')">Проверка записей</button>
           <button class="menu-item rdi rdi-wallet" onclick="openAcc()">Аксессуары</button>
+          <button class="menu-item rdi rdi-wallet" id="moxMenu" onclick="openMox()">Мохито</button>
           <button class="menu-item rdi rdi-store" onclick="openCity()">3D-город</button>
           <button class="menu-item rdi rdi-calc" onclick="openCalc()">Кредитный калькулятор</button>
           <button class="menu-item rdi rdi-inbox" onclick="openRestore()">Восстановить отчёты</button>
@@ -2159,7 +2160,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 18:18 · реалистичная погода</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 19:18 · раздел «Мохито»</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -2496,6 +2497,19 @@ html.rd #loginInput2 { margin-top: 10px; }
       <button type="button" class="btn btn-primary rdi rdi-plus" id="accExpBtn" onclick="accToExpenses()">Добавить в Расходы</button>
       <button type="button" class="btn btn-ghost" id="accClear" onclick="accClear()">Очистить</button>
       <button type="button" class="btn btn-ghost" onclick="closeAcc()">Закрыть</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="moxOverlay" onclick="if(event.target===this)closeMox()">
+  <div class="modal" style="max-width:560px;">
+    <h2 class="rdh rdi-wallet" style="--c:#0f9f6e">Мохито</h2>
+    <div class="sub">Скопируйте список («Bexruz 10 ta») и вставьте сюда. 1 та = 1$. Имена, которых нет в сотрудниках, не считаются.</div>
+    <div class="acc-acts"><button type="button" class="btn btn-primary rdi rdi-copy" onclick="moxPasteBtn()">Вставить</button></div>
+    <textarea id="moxText" rows="4" style="display:none;width:100%;box-sizing:border-box;font-size:16px;margin-top:8px;" placeholder="Вставьте сюда список" oninput="moxParse(this.value)"></textarea>
+    <div id="moxBody"></div>
+    <div class="modal-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-primary rdi rdi-plus" id="moxExpBtn" onclick="moxToExpenses()">Добавить в Расходы</button>
+      <button type="button" class="btn btn-ghost" onclick="closeMox()">Закрыть</button>
     </div>
   </div>
 </div>
@@ -6334,6 +6348,67 @@ function accHistHtml(a) {
   return '<div class="rating-section-title" style="margin-top:20px;">Аксессуары — ' + fmtSum(L.reduce((s, q) => s + q.sum, 0)) + ' сум</div><div class="acc-hist">' + L.map(q => '<details class="acc-card"><summary><span class="nm">' + esc(accName(q.code)) + '<small>' + q.items.length + ' зап.</small></span><span class="s">' + fmtSum(q.sum) + ' сум</span><b>' + fmt(q.usd) + '$</b></summary>' + q.items.map(x => accRowHtml(x, false)).join('') + '</details>').join('') + (bad.length ? '<details class="acc-card"><summary><span class="nm">Не разобрано<small>' + bad.length + ' зап.</small></span></summary>' + bad.map(x => accRowHtml(x, false)).join('') + '</details>' : '') + '</div>';
 }
 
+// ---------- мохито: список «имя — сколько штук», 1 шт = 1$ (только профиль JoraMM) ----------
+// Список живёт, пока открыто окно; в «Расходы» (Moxitto) попадает только по кнопке.
+const MOX_PRICE = 1;
+let _mox = null, _moxMsg = '';   // _mox: { by: [{code, n}], skip: [{name, n}], odd: [строки] }
+if (MK.id !== 'joramm') document.getElementById('moxMenu').style.display = 'none';
+function moxParse(text) {
+  const by = {}, skip = [], odd = []; let any = false;
+  const add = (name, n) => {
+    any = true; name = name.replace(/\s+/g, ' ').trim();
+    const w = accSellers(name).filter(c => STAFF_LIST.some(q => q.code === c));   // бывших сотрудников не считаем
+    if (w.length === 1) by[w[0]] = (by[w[0]] || 0) + n; else skip.push({ name: name, n: n });
+  };
+  String(text || '').split(/\r?\n/).forEach(line => {
+    line = line.replace(/^\s*\d+\s*[.)]\s+/, '').trim(); if (!line) return;   // «1. Bexruz 10 ta»
+    const m = [...line.matchAll(/(\p{L}[\p{L}\s.'’‘`ʻ]*?)\s*[:=\-–—]*\s*(\d{1,4})\s*(?:ta|та|шт|dona|дона)(?!\p{L})/giu)];
+    if (m.length) { m.forEach(x => add(x[1], +x[2])); return; }
+    const q = line.match(/^(\p{L}[\p{L}\s.'’‘`ʻ]*?)\s*[:=\-–—]*\s*(\d{1,4})\s*\$?$/u);   // без «та»
+    if (q) add(q[1], +q[2]); else odd.push(line);
+  });
+  _moxMsg = '';
+  _mox = any ? { by: STAFF_LIST.filter(q => by[q.code]).map(q => ({ code: q.code, n: by[q.code] })), skip: skip, odd: odd } : null;
+  if (!any && String(text || '').trim()) _moxMsg = 'Не нашёл строк вида «Bexruz 10 ta».';
+  renderMox();
+}
+const moxMine = () => expenses.items.filter(x => x.mox);
+function renderMox() {
+  const L = _mox ? _mox.by : [], tot = L.reduce((a, q) => a + q.n * MOX_PRICE, 0), mine = moxMine();
+  const same = mine.length > 0 && mine.length === L.length && L.every(q => mine.some(x => x.code === q.code && x.amount === q.n * MOX_PRICE));
+  let h = _moxMsg ? '<div class="acc-msg' + (same ? '' : ' bad') + '">' + esc(_moxMsg) + '</div>' : '';
+  if (!_mox && mine.length) h += '<div class="st-note" style="margin-top:10px;">Сейчас в «Расходах»: ' + mine.map(x => esc(accName(x.code)) + ' ' + fmt(x.amount) + '$').join(', ') + '.</div>';
+  if (L.length) h += '<div class="acc-card">' + L.map(q => '<div class="acc-row"><span class="tx"><b>' + esc(accName(q.code)) + '</b></span><span style="color:var(--rd-muted);">' + q.n + ' та</span><b style="min-width:52px;text-align:right;">' + fmt(q.n * MOX_PRICE) + '$</b></div>').join('') + '</div><div class="acc-tot"><span>Итого</span><span class="s">' + L.reduce((a, q) => a + q.n, 0) + ' та</span><b>' + fmt(tot) + '$</b></div>';
+  if (_mox && _mox.skip.length) h += '<div class="st-note" style="margin-top:10px;">Нет в сотрудниках, не считаю: ' + _mox.skip.map(x => esc(x.name) + ' ' + x.n + ' та').join(', ') + '.</div>';
+  if (_mox && _mox.odd.length) h += '<details class="acc-skip"><summary>Другие строки, не считаю: ' + _mox.odd.length + '</summary>' + _mox.odd.map(x => '<div>' + esc(x) + '</div>').join('') + '</details>';
+  document.getElementById('moxBody').innerHTML = h;
+  const b = document.getElementById('moxExpBtn'); b.disabled = !L.length || same; b.textContent = same ? 'Уже в Расходах ✓' : L.length && mine.length ? 'Заменить в Расходах' : 'Добавить в Расходы';
+}
+function openMox() { closeMenu(); _mox = null; _moxMsg = ''; const t = document.getElementById('moxText'); t.value = ''; t.style.display = 'none'; renderMox(); document.getElementById('moxOverlay').classList.add('open'); }
+function closeMox() { document.getElementById('moxOverlay').classList.remove('open'); }
+async function moxPasteBtn() {
+  let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {}
+  const el = document.getElementById('moxText');
+  if (t.trim()) { el.style.display = 'none'; moxParse(t); return; }
+  el.style.display = 'block'; el.value = ''; el.focus();
+}
+document.addEventListener('paste', e => {
+  const o = document.getElementById('moxOverlay'); if (!o || !o.classList.contains('open')) return;
+  const d = e.clipboardData, t = (d && d.getData('text/plain')) || ''; e.preventDefault();
+  if (t.trim()) { document.getElementById('moxText').style.display = 'none'; moxParse(t); return; }
+  _mox = null; _moxMsg = 'Это картинка, а нужен текст. Скопируйте само сообщение со списком.'; renderMox();
+});
+async function moxToExpenses() {
+  const L = _mox ? _mox.by : [], mine = moxMine(); if (!L.length) return;
+  const hand = L.filter(q => expenses.items.some(x => !x.mox && x.code === q.code && x.type === 'Moxitto'));
+  const sum = a => a.reduce((s, x) => s + x, 0);
+  if (!confirm((mine.length ? 'Заменить мохито в «Расходах»?\n\nПрошлый список (' + fmt(sum(mine.map(x => x.amount))) + '$) уберётся, вместо него:' : 'Добавить мохито в «Расходы»?') + '\n\n' + L.map(q => accName(q.code) + ' — ' + fmt(q.n * MOX_PRICE) + '$').join('\n') + '\n\nИтого ' + fmt(sum(L.map(q => q.n * MOX_PRICE))) + '$' +
+    (hand.length ? '\n\nВнимание: Moxitto уже вписан руками у: ' + hand.map(q => accName(q.code)).join(', ') + '. Он останется, и сумма сложится.' : ''))) return;
+  expenses.items = expenses.items.filter(x => !x.mox);   // заменяем только свои строки, вписанные руками не трогаем
+  const t = hhmm(new Date()); L.forEach((q, i) => expenses.items.push({ id: Date.now() + i, code: q.code, name: accName(q.code), type: 'Moxitto', amount: q.n * MOX_PRICE, note: 'мохито, ' + q.n + ' та', time: t, mox: true }));
+  await saveExpenses(); if (view === 'home') renderHome(); _moxMsg = 'Записано в «Расходы» как Moxitto'; renderMox();
+}
+
 // ---------- расходы продавцов (Bonus / Service / Moxitto) ----------
 const EXP_KEY = 'makon_expenses_v1';
 const EXP_CFG_KEY = 'makon_exp_cfg_v1';
@@ -8927,6 +9002,7 @@ function syncRefreshUI() {
       if (isOpen('cashOverlay')) renderCash();
       if (isOpen('posvOverlay')) renderPosv();
       if (isOpen('accOverlay')) renderAcc();
+      if (isOpen('moxOverlay')) renderMox();
       if (isOpen('checkOverlay')) renderCheck();
       if (isOpen('expOverlay')) renderExpenses();
       if (isOpen('manageOverlay')) { renderManageStores(); renderManageStaff(); }
