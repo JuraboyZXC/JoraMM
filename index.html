@@ -1476,6 +1476,23 @@ html.rd body:has(#historyView:not(.hidden)) .wrap { max-width: 1040px; }
   html.rd :is(#storeView, #historyView) .invoice-title { padding: 12px 14px !important; font-size: 14px !important; }
 }
 /* ---------- накладная: срочные, найденные строки, кнопка пустых строк ---------- */
+/* перестановка строк — только SamTech (класс mv-on ставится только там) */
+html.rd #storeView .mv-on th.mv { width: 52px; }
+html.rd #storeView .mv-on td.mv { padding: 0 !important; text-align: center; cursor: default; }
+html.rd .mv-grip { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; border: 0; background: none; color: var(--rd-muted); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; padding: 0; }
+html.rd .mv-grip svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+html.rd .mv-grip:hover { color: var(--rd-ink); }
+html.rd .mv-grip:focus-visible { outline: 2px solid var(--rd-brand); outline-offset: -3px; border-radius: 8px; }
+html.rd #storeView .mv-on tr.mv-drag td { background: color-mix(in srgb, var(--rd-brand) 20%, var(--rd-surface)) !important; }
+html.rd #storeView .mv-on tr.mv-drag.filled-p td { background: color-mix(in srgb, var(--rd-orange) 24%, var(--rd-surface)) !important; }
+body.mv-active, body.mv-active * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
+@media (max-width: 640px) {
+  html.rd #storeView .mv-on th.mv { width: 32px !important; }
+  html.rd #storeView .mv-on th:nth-child(3) { width: 28px !important; font-size: 0 !important; }
+  html.rd #storeView .mv-on th:nth-child(4) { width: 58px !important; }
+  html.rd #storeView .mv-on th:nth-child(5) { width: 54px !important; font-size: 9px !important; letter-spacing: 0 !important; }
+  html.rd #storeView .mv-on :is(th, td):nth-child(n+3) { padding-left: 2px !important; padding-right: 2px !important; }
+}
 html.rd #storeView #rows tr.urgent td { background: color-mix(in srgb, #e5484d 16%, var(--rd-surface)) !important; }
 html.rd #storeView #rows tr.urgent td.num { box-shadow: inset 4px 0 0 #e5484d; color: #e5484d !important; }
 html.rd #storeView tr.found-hl td { background: color-mix(in srgb, #f5b300 28%, var(--rd-surface)) !important; }
@@ -2138,7 +2155,7 @@ html.rd #loginInput2 { margin-top: 10px; }
           <button class="menu-item rdi rdi-send" onclick="closeMenu(); openTgSettings()">Telegram-группа</button>
           <button class="menu-item rdi rdi-cloud" onclick="cloudMenu()">Облако: войти / выйти</button>
           <div class="menu-cloud-info" id="cloudMenuInfo">Облако не подключено</div>
-          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 14:10 · SamTech: две последние смены</div>
+          <div class="menu-version" style="border-top:1px solid var(--line,#e1ddd2);margin-top:6px;padding:8px 14px 4px;font-size:12px;color:#8a877e;">Версия от 02.01.2027, 16:20 · SamTech: строки можно переставлять</div>
         </div>
       </div>
       <button class="logout-btn" onclick="logout()"><svg class="rd-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg>Выход</button>
@@ -5219,6 +5236,7 @@ function renderStore() {
       '<td>' + cPrice + '</td>' +
       '<td><span class="src">' + cSrc + '</span></td>';
     tr.dataset.r = r;
+    if (ROW_MOVE) rowMoveCell(tr, kind, kind ? s[kind === 'r' ? 'rashod' : 'prihod'] : null, entry);
     tbody.appendChild(tr);
   }
 
@@ -5233,6 +5251,109 @@ function renderStore() {
   rdFitVals();
   document.getElementById('cntRashod').textContent = stats.cntR + ' записей';
   document.getElementById('cntPrihod').textContent = stats.cntP + ' записей';
+}
+
+// ---------- перестановка строк (только профиль SamTech) ----------
+// Строку тянут за ручку справа: расход меняется местами только с расходом, приход — с приходом, в пределах листа.
+const ROW_MOVE = MK.id === 'samtech';
+let _rowMove = null;
+if (ROW_MOVE) {
+  const t = document.getElementById('rows').closest('table');
+  t.classList.add('mv-on');
+  const th = document.createElement('th'); th.className = 'mv'; th.setAttribute('aria-label', 'Переставить');
+  t.tHead.rows[0].appendChild(th);
+}
+function rowMoveCell(tr, kind, arr, entry) {
+  const td = document.createElement('td'); td.className = 'mv';
+  tr.appendChild(td);
+  if (!kind) return;
+  tr._entry = entry;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'mv-grip';
+  b.title = 'Потяните вверх или вниз'; b.setAttribute('aria-label', 'Переставить строку. Потяните или нажимайте стрелки вверх и вниз');
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5h14M5 12h14M5 15.5h14"/></svg>';
+  td.appendChild(b);
+  td.onclick = e => e.stopPropagation();
+  const cls = kind === 'r' ? 'filled-r' : 'filled-p';
+  b.onpointerdown = e => {
+    if (e.button || _rowMove) return;
+    e.preventDefault(); e.stopPropagation();
+    b.setPointerCapture(e.pointerId);
+    _rowMove = { tr, cls, arr, kind, y: e.clientY, moved: false, id: e.pointerId };
+    tr.classList.add('mv-drag'); document.body.classList.add('mv-active');
+    requestAnimationFrame(rowMoveTick);
+  };
+  b.onpointermove = e => { if (_rowMove && _rowMove.id === e.pointerId) { _rowMove.y = e.clientY; rowMoveStep(); } };
+  b.onpointerup = e => { if (_rowMove && _rowMove.id === e.pointerId) rowMoveEnd(true); };
+  b.onpointercancel = e => { if (_rowMove && _rowMove.id === e.pointerId) rowMoveEnd(false); };
+  b.onkeydown = e => {
+    const up = e.key === 'ArrowUp';
+    if ((!up && e.key !== 'ArrowDown') || _rowMove) return;
+    e.preventDefault();
+    const n = rowMoveNear(tr, cls, up);
+    if (!n) return;
+    _rowMove = { tr, cls, arr, kind, moved: true };
+    rowMoveSwap(n, up);
+    rowMoveEnd(true);
+    const t = Array.from(document.querySelectorAll('#rows tr')).find(x => x._entry === entry);
+    if (t) { t.querySelector('.mv-grip').focus({ preventScroll: true }); t.scrollIntoView({ block: 'nearest' }); }
+  };
+}
+function rowMoveNear(tr, cls, up) {
+  const n = up ? tr.previousElementSibling : tr.nextElementSibling;
+  return n && n.classList.contains(cls) ? n : null;
+}
+// двигаем соседа, а не саму строку: иначе палец «отпускает» ручку
+function rowMoveSwap(n, up) {
+  const tr = _rowMove.tr;
+  tr.parentNode.insertBefore(n, up ? tr.nextSibling : tr);
+  const a = tr.cells[0].lastChild, b = n.cells[0].lastChild, t = a.nodeValue;
+  a.nodeValue = b.nodeValue; b.nodeValue = t;
+  _rowMove.moved = true;
+}
+function rowMoveStep() {
+  const m = _rowMove;
+  if (!m.tr.isConnected) { rowMoveEnd(false); return; }   // пришли данные с другого устройства — список перерисован
+  for (let k = 0; k < ROWS_PER_SHEET; k++) {
+    const up = rowMoveNear(m.tr, m.cls, true), dn = rowMoveNear(m.tr, m.cls, false);
+    const mid = n => { const q = n.getBoundingClientRect(); return q.top + q.height / 2; };
+    if (up && m.y < mid(up)) rowMoveSwap(up, true);
+    else if (dn && m.y > mid(dn)) rowMoveSwap(dn, false);
+    else break;
+  }
+}
+// у края экрана список сам прокручивается
+function rowMoveTick() {
+  const m = _rowMove;
+  if (!m) return;
+  const E = 90, h = window.innerHeight;
+  let v = 0;
+  if (m.y < E && rowMoveNear(m.tr, m.cls, true)) v = -Math.ceil((E - m.y) / 7);
+  else if (m.y > h - E && rowMoveNear(m.tr, m.cls, false)) v = Math.ceil((m.y - h + E) / 7);
+  if (v) window.scrollBy({ top: Math.max(-14, Math.min(14, v)), behavior: 'instant' });
+  rowMoveStep();
+  if (_rowMove) requestAnimationFrame(rowMoveTick);
+}
+function rowMoveEnd(ok) {
+  const m = _rowMove;
+  _rowMove = null;
+  document.body.classList.remove('mv-active');
+  m.tr.classList.remove('mv-drag');
+  if (!m.moved && m.tr.isConnected) return;
+  const st = data[activeStore], sh = st && st.sheets[st.current];
+  const cur = sh && sh[m.kind === 'r' ? 'rashod' : 'prihod'];
+  let changed = false;
+  if (ok && cur === m.arr && m.tr.isConnected) {
+    const list = Array.from(document.querySelectorAll('#rows tr.' + m.cls)).map(t => t._entry);
+    if (m.kind === 'p') list.reverse();                  // приход записан снизу вверх
+    // сохраняем, только если это те же самые записи — ни одна не потеряна и не задвоена
+    if (list.length === cur.length && new Set(list).size === list.length && list.every(e => cur.includes(e))) {
+      changed = list.some((e, i) => e !== cur[i]);
+      if (changed) list.forEach((e, i) => { cur[i] = e; });
+    }
+  }
+  if (view === 'store' && st) renderStore();
+  if (changed) save();
 }
 
 function openModal(type) {
